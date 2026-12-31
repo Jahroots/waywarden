@@ -1,30 +1,62 @@
-//! Fenêtre active (Sway) et page affichée (AT-SPI, l'accessibilité de Linux).
+//! Fenêtre active (Sway, Hyprland, niri) et page affichée (AT-SPI, l'accessibilité de Linux).
 
 use serde_json::Value;
 use std::{collections::HashMap, collections::VecDeque, process::Command, time::Duration};
 use zbus::{Connection, Message, OwnedObjectPath, Variant, block_on, connection::Builder};
 
 pub struct Window {
-    pub id: u64,
+    /// Opaque : un nombre sous Sway et niri, une adresse sous Hyprland.
+    pub id: String,
     pub pid: u32,
     pub app: String,
     pub title: String,
 }
 
-pub fn focused() -> Option<Window> {
-    let out = Command::new("swaymsg").args(["-r", "-t", "get_tree"]).output().ok()?;
-    find_focused(&serde_json::from_slice(&out.stdout).ok()?)
+type Parser = fn(&Value) -> Option<Window>;
+
+/// Variable d'environnement du compositeur, commande qui décrit la fenêtre active, lecture du JSON.
+const COMPOSITORS: &[(&str, &[&str], Parser)] = &[
+    ("SWAYSOCK", &["swaymsg", "-r", "-t", "get_tree"], find_focused),
+    ("HYPRLAND_INSTANCE_SIGNATURE", &["hyprctl", "-j", "activewindow"], hyprland),
+    ("NIRI_SOCKET", &["niri", "msg", "-j", "focused-window"], niri),
+];
+
+/// `Ok(None)` : aucune fenêtre n'a le focus, par exemple quand un menu est ouvert.
+pub fn focused() -> Result<Option<Window>, String> {
+    for (var, command, parse) in COMPOSITORS {
+        // Une variable peut survivre à sa session : on passe au suivant si la commande échoue.
+        if std::env::var_os(var).is_some()
+            && let Ok(out) = Command::new(command[0]).args(&command[1..]).output()
+            && out.status.success()
+            && let Ok(json) = serde_json::from_slice(&out.stdout)
+        {
+            return Ok(parse(&json));
+        }
+    }
+    Err("compositeur non pris en charge : il faut Sway, Hyprland ou niri".into())
+}
+
+fn window(id: String, node: &Value, app: &Value, title: &Value) -> Option<Window> {
+    Some(Window {
+        id,
+        pid: node["pid"].as_u64()?.try_into().ok()?,
+        app: app.as_str().unwrap_or_default().to_string(),
+        title: title.as_str().unwrap_or_default().to_string(),
+    })
+}
+
+fn hyprland(w: &Value) -> Option<Window> {
+    window(w["address"].as_str()?.to_string(), w, &w["class"], &w["title"])
+}
+
+fn niri(w: &Value) -> Option<Window> {
+    window(w["id"].as_u64()?.to_string(), w, &w["app_id"], &w["title"])
 }
 
 fn find_focused(node: &Value) -> Option<Window> {
     if node["focused"] == true && node["pid"].is_u64() {
-        let app = node["app_id"].as_str().or(node["window_properties"]["class"].as_str());
-        return Some(Window {
-            id: node["id"].as_u64()?,
-            pid: node["pid"].as_u64()? as u32,
-            app: app.unwrap_or_default().to_string(),
-            title: node["name"].as_str().unwrap_or_default().to_string(),
-        });
+        let app = if node["app_id"].is_string() { &node["app_id"] } else { &node["window_properties"]["class"] };
+        return window(node["id"].as_u64()?.to_string(), node, app, &node["name"]);
     }
     ["nodes", "floating_nodes"]
         .iter()
@@ -191,8 +223,21 @@ mod tests {
             {"id": 3, "focused": false, "nodes": [], "floating_nodes": [
                 {"id": 4, "focused": true, "pid": 11, "app_id": null, "name": "T", "window_properties": {"class": "X"}}]}]});
         let w = find_focused(&tree).unwrap();
-        assert_eq!((w.id, w.pid, w.app.as_str(), w.title.as_str()), (4, 11, "X", "T"));
+        assert_eq!((w.id.as_str(), w.pid, w.app.as_str(), w.title.as_str()), ("4", 11, "X", "T"));
         // Un espace de travail vide a le focus mais pas de PID.
         assert!(find_focused(&json!({"id": 1, "focused": true, "nodes": []})).is_none());
+    }
+
+    #[test]
+    fn parses_hyprland_and_niri() {
+        let w = hyprland(&json!({"address": "0x5f", "pid": 7, "class": "firefox", "title": "T"})).unwrap();
+        assert_eq!((w.id.as_str(), w.pid, w.app.as_str(), w.title.as_str()), ("0x5f", 7, "firefox", "T"));
+        // Bureau vide, puis fenêtre XWayland sans PID connu.
+        assert!(hyprland(&json!({})).is_none());
+        assert!(hyprland(&json!({"address": "0x5f", "pid": -1})).is_none());
+
+        let w = niri(&json!({"id": 3, "pid": 7, "app_id": "firefox", "title": "T", "is_focused": true})).unwrap();
+        assert_eq!((w.id.as_str(), w.pid, w.app.as_str(), w.title.as_str()), ("3", 7, "firefox", "T"));
+        assert!(niri(&Value::Null).is_none());
     }
 }

@@ -1,4 +1,4 @@
-//! Remplit un identifiant Bitwarden dans la fenêtre active de Sway.
+//! Remplit un identifiant Bitwarden dans la fenêtre active (Sway, Hyprland, niri).
 
 mod urls;
 mod vault;
@@ -17,6 +17,10 @@ const TERMINALS: &[&str] = &[
     "foot", "footclient", "kitty", "Alacritty", "com.mitchellh.ghostty", "org.wezfurlong.wezterm", "org.kde.konsole",
     "XTerm",
 ];
+
+/// Lanceurs qui sont de vraies fenêtres et gardent le focus un instant après avoir lancé waywarden.
+/// Les autres (rofi, walker, fuzzel…) sont des surfaces que les compositeurs ne listent pas.
+const LAUNCHERS: &[&str] = &["lookapp"];
 
 enum Action {
     /// Identifiant, Tab, mot de passe. Seulement le mot de passe s'il n'y a pas d'identifiant.
@@ -45,7 +49,7 @@ fn run() -> Result<(), String> {
         return Ok(());
     }
 
-    let win = window::focused().ok_or("aucune fenêtre active")?;
+    let win = wait_for_window()?;
     let terminal = TERMINALS.contains(&win.app.as_str());
     let a11y = if terminal { None } else { A11y::connect().ok() };
     let page = a11y.as_ref().map(|a| a.page(&win)).unwrap_or_default();
@@ -73,6 +77,18 @@ fn run() -> Result<(), String> {
             target.type_text(password)
         }
         Action::Both | Action::Password => target.type_text(password()?),
+    }
+}
+
+/// Lancé depuis un lanceur, il faut attendre que celui-ci se ferme.
+fn wait_for_window() -> Result<Window, String> {
+    let deadline = Instant::now() + Duration::from_secs(1);
+    loop {
+        match window::focused()? {
+            Some(win) if !LAUNCHERS.contains(&win.app.as_str()) => return Ok(win),
+            _ if Instant::now() > deadline => return Err("aucune fenêtre active".into()),
+            _ => sleep(Duration::from_millis(50)),
+        }
     }
 }
 
@@ -175,7 +191,7 @@ impl Target {
         let deadline = Instant::now() + Duration::from_millis(1500);
         loop {
             // Le titre peut changer pendant la saisie : on compare l'identifiant de la fenêtre.
-            let win = window::focused().filter(|w| w.id == self.win.id);
+            let win = window::focused()?.filter(|w| w.id == self.win.id);
             let same_window = win.is_some();
             let page = match (&self.a11y, &self.page.url, &win) {
                 (Some(a), Some(_), Some(win)) => a.page(win),

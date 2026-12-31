@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Waywarden
+Comment=Fill Bitwarden credentials into the active window
+Comment[fr]=Remplir un identifiant Bitwarden dans la fenêtre active
+Exec=waywarden
+Icon=dialog-password
+Terminal=false
+Categories=Utility;Security;
+Keywords=bitwarden;password;login;autofill;

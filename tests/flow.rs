@@ -2,7 +2,8 @@
 
 use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf, process::Command};
 
-struct Env(PathBuf);
+/// Dossier du test et variable du compositeur simulé.
+struct Env(PathBuf, &'static str);
 
 impl Env {
     /// `pick` : indice et code de sortie du faux fuzzel (0 Entrée, 10 à 12 raccourcis, 1 annulation).
@@ -15,7 +16,7 @@ impl Env {
         fs::write(dir.join("log"), "").unwrap();
         let secret = serde_json::json!({"data": {"username": "alice", "password": password, "totp": "x", "uris": []}});
         fs::write(dir.join("secret"), secret.to_string()).unwrap();
-        let env = Self(dir);
+        let env = Self(dir, "SWAYSOCK");
         env.script("swaymsg", &format!(r#"echo "{{\"id\":$(cat $D/focus),\"pid\":1,\"focused\":true,\"app_id\":\"{app}\"}}""#));
         env.script(
             "rbw",
@@ -42,6 +43,10 @@ esac"#,
         let path = format!("{}:/usr/bin:/bin", self.0.join("bin").display());
         let status = Command::new(env!("CARGO_BIN_EXE_waywarden"))
             .env("PATH", path)
+            .env_remove("HYPRLAND_INSTANCE_SIGNATURE")
+            .env_remove("NIRI_SOCKET")
+            .env_remove("SWAYSOCK")
+            .env(self.1, "x")
             .env("D", &self.0)
             .env("XDG_RUNTIME_DIR", &self.0)
             .env("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent")
@@ -112,4 +117,43 @@ fn focus_change_after_user_keeps_password() {
 #[test]
 fn newline_in_password_is_refused() {
     assert_eq!(Env::new("newline", "foot", "a\nb", "0 0\n").run(), (false, String::new()));
+}
+
+#[test]
+fn hyprland_and_niri() {
+    for (var, program, json) in [
+        ("HYPRLAND_INSTANCE_SIGNATURE", "hyprctl", r#"{"address":"0x5f","pid":1,"class":"obsidian","title":"T"}"#),
+        ("NIRI_SOCKET", "niri", r#"{"id":3,"pid":1,"app_id":"obsidian","title":"T"}"#),
+    ] {
+        let mut env = Env::new(program, "obsidian", "secret", "0 11\n");
+        env.1 = var;
+        env.script("swaymsg", "exit 1");
+        env.script(program, &format!("echo '{json}'"));
+        assert_eq!(env.run(), (true, "-d 5 - <secret>\n".to_string()), "{program}");
+    }
+}
+
+#[test]
+fn unknown_compositor_is_an_error() {
+    let mut env = Env::new("nocompositor", "obsidian", "secret", "0 0\n");
+    env.1 = "UNRELATED";
+    assert_eq!(env.run(), (false, String::new()));
+}
+
+#[test]
+fn waits_for_the_launcher_to_close() {
+    let env = Env::new("launcher", "obsidian", "secret", "0 11\n");
+    // look a le focus aux deux premiers appels, puis rend la main.
+    env.script(
+        "swaymsg",
+        r#"echo x >>$D/calls
+[ $(wc -l <$D/calls) -le 2 ] && id=1 app=lookapp || id=7 app=obsidian
+echo "{\"id\":$id,\"pid\":1,\"focused\":true,\"app_id\":\"$app\"}""#,
+    );
+    assert_eq!(env.run(), (true, "-d 5 - <secret>\n".to_string()));
+}
+
+#[test]
+fn never_targets_a_launcher() {
+    assert_eq!(Env::new("onlylauncher", "lookapp", "secret", "0 0\n").run(), (false, String::new()));
 }
