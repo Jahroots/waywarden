@@ -186,14 +186,11 @@ docs/demo.sh        # régénère la démo dans un Sway sans écran, isolé de t
 | `src/urls.rs` | correspondance entre l'adresse et le coffre |
 | `src/vault.rs` | accès à `rbw` |
 
-Pour publier une version, mets à jour `Cargo.toml` et `Cargo.lock`, fusionne, puis joins l'archive des sources que le paquet AUR télécharge :
+Pour publier une version, mets à jour `Cargo.toml` et `Cargo.lock`, fusionne, puis pousse un tag signé. Une GitHub Action lance les tests et publie la version avec l'archive des sources que le paquet AUR télécharge :
 
 ```sh
-version=0.2.0
-git tag -s "v$version" -m "waywarden $version"
-git archive --prefix="waywarden-$version/" -o "waywarden-$version.tar.gz" "v$version"
-git push origin "v$version"
-gh release create "v$version" --verify-tag --generate-notes "waywarden-$version.tar.gz"
+git tag -s v0.3.0 -m "waywarden 0.3.0"
+git push origin v0.3.0
 ```
 
 ## Licence

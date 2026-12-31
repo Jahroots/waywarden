@@ -186,14 +186,11 @@ docs/demo.sh        # records the demo again in a headless Sway, isolated from y
 | `src/urls.rs` | matching the address against the vault |
 | `src/vault.rs` | `rbw` access |
 
-To release a version, update `Cargo.toml` and `Cargo.lock`, merge, then attach the source archive that the AUR package downloads:
+To release a version, update `Cargo.toml` and `Cargo.lock`, merge, then push a signed tag. A GitHub Action runs the tests and publishes the release with the source archive that the AUR package downloads:
 
 ```sh
-version=0.2.0
-git tag -s "v$version" -m "waywarden $version"
-git archive --prefix="waywarden-$version/" -o "waywarden-$version.tar.gz" "v$version"
-git push origin "v$version"
-gh release create "v$version" --verify-tag --generate-notes "waywarden-$version.tar.gz"
+git tag -s v0.3.0 -m "waywarden 0.3.0"
+git push origin v0.3.0
 ```
 
 ## License
