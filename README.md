@@ -1,6 +1,8 @@
-# bw-fill
+# waywarden
 
 Remplit tes identifiants Bitwarden sous [Sway](https://swaywm.org), dans les navigateurs, les applications et les terminaux, avec un seul raccourci et sans extension de navigateur.
+
+> Projet personnel, non affilié à Bitwarden, Inc. Seul Sway est pris en charge pour l'instant.
 
 ![Démo : le menu propose les comptes du site, remplit les champs, puis alerte sur une adresse inconnue](docs/demo.gif)
 
@@ -9,7 +11,7 @@ Remplit tes identifiants Bitwarden sous [Sway](https://swaywm.org), dans les nav
 ## Fonctionnement
 
 1. Clique dans le champ à remplir, puis appuie sur le raccourci.
-2. `bw-fill` demande à Sway quelle fenêtre est active. Dans un navigateur, il lit l'adresse de la page par l'accessibilité de Linux (AT-SPI).
+2. `waywarden` demande à Sway quelle fenêtre est active. Dans un navigateur, il lit l'adresse de la page par l'accessibilité de Linux (AT-SPI).
 3. Le menu propose les comptes enregistrés pour ce site.
 4. Il vérifie que la fenêtre et le site n'ont pas changé, puis tape les identifiants. **Il n'appuie jamais sur Entrée** : c'est toi qui valides.
 
@@ -36,7 +38,7 @@ Remplit tes identifiants Bitwarden sous [Sway](https://swaywm.org), dans les nav
 | Chrome (Flatpak) | ✅ | accessibilité et option de lancement |
 | Sanderling | ❌ recherche manuelle | n'expose rien à l'accessibilité |
 
-Les autres navigateurs n'ont pas été testés. Si l'adresse est illisible, `bw-fill` passe en recherche manuelle.
+Les autres navigateurs n'ont pas été testés. Si l'adresse est illisible, `waywarden` passe en recherche manuelle.
 
 ## Dépendances
 
@@ -61,7 +63,7 @@ La compilation demande Rust 1.89 ou plus récent. Les seules dépendances Rust d
 
 ```sh
 cargo build --release
-install -Dm755 target/release/bw-fill ~/.local/bin/bw-fill
+install -Dm755 target/release/waywarden ~/.local/bin/waywarden
 ```
 
 ### 1. Connecter le coffre
@@ -77,7 +79,7 @@ rbw login
 ### 2. Configurer Sway
 
 ```
-bindsym $mod+Shift+p exec ~/.local/bin/bw-fill
+bindsym $mod+Shift+p exec ~/.local/bin/waywarden
 exec busctl --user set-property org.a11y.Bus /org/a11y/bus org.a11y.Status IsEnabled b true
 ```
 
@@ -107,11 +109,11 @@ exec swaylock
 ## Sécurité et limites
 
 - Les mots de passe passent à `wtype` par l'entrée standard : jamais en argument, dans le presse-papiers ou sur le disque.
-- **Le champ n'est pas vérifié.** `bw-fill` contrôle le site et refuse la barre d'adresse, mais pas quel champ de la page a le curseur. Un mot de passe peut donc finir dans un champ visible, ou dans une iframe.
+- **Le champ n'est pas vérifié.** `waywarden` contrôle le site et refuse la barre d'adresse, mais pas quel champ de la page a le curseur. Un mot de passe peut donc finir dans un champ visible, ou dans une iframe.
 - **L'accessibilité a un coût** : tout programme de ta session peut lire le contenu des pages ouvertes, et les navigateurs peuvent ralentir.
 - **`rbw` est un outil tiers** qui reçoit ton mot de passe maître.
 - **La correspondance est plus stricte que celle de Bitwarden** : une entrée `accounts.example.com` n'est pas proposée sur `mail.example.com`, une entrée en `https` n'est jamais proposée en `http`, et les règles par expression régulière sont ignorées.
-- Si deux pages web sont visibles côte à côte dans la même fenêtre, `bw-fill` passe en recherche manuelle.
+- Si deux pages web sont visibles côte à côte dans la même fenêtre, `waywarden` passe en recherche manuelle.
 
 ## Dépannage
 

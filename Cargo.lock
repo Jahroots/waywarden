@@ -32,14 +32,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
 
 [[package]]
-name = "bw-fill"
-version = "0.1.0"
-dependencies = [
- "serde_json",
- "zbus",
-]
-
-[[package]]
 name = "bytes"
 version = "1.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -465,6 +457,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c9813275f14911f6a1794500ec1287dae4bfc2943f50e85aa6b1e9db1af7ed60"
 dependencies = [
  "unicode-ident",
+]
+
+[[package]]
+name = "waywarden"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "zbus",
 ]
 
 [[package]]

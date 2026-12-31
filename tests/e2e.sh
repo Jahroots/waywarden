@@ -3,7 +3,7 @@
 # Usage : tests/e2e.sh [firefox zen brave chromium chrome-flatpak]. Ne pas toucher au clavier pendant le test.
 # Active l'accessibilité le temps du test, puis restaure son état.
 set -u
-bin=$(cd "$(dirname "$0")/.." && pwd)/target/debug/bw-fill
+bin=$(cd "$(dirname "$0")/.." && pwd)/target/debug/waywarden
 tmp=$(mktemp -d); pids=(); fail=0
 status=(org.a11y.Bus /org/a11y/bus org.a11y.Status IsEnabled)
 before=$(busctl --user get-property "${status[@]}" | cut -d' ' -f2)

@@ -83,13 +83,13 @@ now() { LC_ALL=C awk -v a="$(date +%s.%N)" -v b="$start" 'BEGIN{printf "%.1f", a
 caption() { local from; from=$(now); sleep "$1"; echo "$from $(now) $2" >>"$tmp/captions.tmp"; }
 
 caption 2 "Clic dans le champ, puis Super+Maj+P"
-"$root/target/release/bw-fill" & app=$!
+"$root/target/release/waywarden" & app=$!
 caption 3 "Seuls les comptes de ce site sont proposés"
 key -k Return; wait $app || echo "remplissage : échec"
 caption 2.5 "Champs remplis, à toi de valider"
 key -M ctrl -k l -m ctrl; sleep 0.3; key "http://127.0.0.1:8766/" -k Return; sleep 1.5
 caption 2 "Même page, mais à une autre adresse"
-"$root/target/release/bw-fill" & app=$!
+"$root/target/release/waywarden" & app=$!
 caption 3.5 "Adresse inconnue du coffre \: alerte"
 key -k Escape; wait $app || echo "alerte : échec"
 sleep 0.5; kill -INT $recorder; wait $recorder || true

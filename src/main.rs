@@ -30,8 +30,8 @@ fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("bw-fill : {e}");
-            let _ = Command::new("notify-send").args(["-a", "bw-fill", "Bitwarden", &e]).status();
+            eprintln!("waywarden : {e}");
+            let _ = Command::new("notify-send").args(["-a", "waywarden", "Bitwarden", &e]).status();
             ExitCode::FAILURE
         }
     }
@@ -40,7 +40,7 @@ fn main() -> ExitCode {
 fn run() -> Result<(), String> {
     // Un second appui sur le raccourci ne doit pas ouvrir un second menu.
     let dir = std::env::var("XDG_RUNTIME_DIR").map_err(|_| "XDG_RUNTIME_DIR n'est pas défini")?;
-    let lock = std::fs::File::create(format!("{dir}/bw-fill.lock")).map_err(|e| format!("verrou : {e}"))?;
+    let lock = std::fs::File::create(format!("{dir}/waywarden.lock")).map_err(|e| format!("verrou : {e}"))?;
     if lock.try_lock().is_err() {
         return Ok(());
     }

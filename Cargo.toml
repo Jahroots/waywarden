@@ -1,5 +1,5 @@
 [package]
-name = "bw-fill"
+name = "waywarden"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"

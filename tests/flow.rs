@@ -40,7 +40,7 @@ esac"#,
     /// Code de sortie et saisies envoyées à wtype.
     fn run(&self) -> (bool, String) {
         let path = format!("{}:/usr/bin:/bin", self.0.join("bin").display());
-        let status = Command::new(env!("CARGO_BIN_EXE_bw-fill"))
+        let status = Command::new(env!("CARGO_BIN_EXE_waywarden"))
             .env("PATH", path)
             .env("D", &self.0)
             .env("XDG_RUNTIME_DIR", &self.0)
