@@ -6,7 +6,7 @@ mod window;
 
 use std::{
     io::Write,
-    process::{Command, ExitCode, Stdio},
+    process::{Command, ExitCode, Output, Stdio},
     thread::sleep,
     time::{Duration, Instant},
 };
@@ -132,22 +132,18 @@ fn menu(message: &str, items: &[String], terminal: bool) -> Result<Option<(usize
     } else {
         "Entrée : tout · Alt+i : identifiant · Alt+m : mot de passe · Alt+c : code 2FA"
     };
-    let args = [
-        "--dmenu",
-        "--index",
-        "--only-match",
-        "--minimal-lines",
-        "--width=80",
-        // Sous Sway, un mouvement de souris peut retirer le focus à fuzzel, qui se fermerait.
-        "--no-exit-on-keyboard-focus-loss",
-        // Des lettres : les chiffres par défaut demandent Maj en AZERTY.
-        "--override=key-bindings.custom-1=Mod1+i",
-        "--override=key-bindings.custom-2=Mod1+m",
-        "--override=key-bindings.custom-3=Mod1+c",
-        "--mesg",
-        &format!("{message}\n{keys}"),
-    ];
-    let out = pipe("fuzzel", &args, &lines.join("\n"))?;
+    let message = format!("{message}\n{keys}");
+    let input = lines.join("\n");
+    let choice = std::env::var("WAYWARDEN_MENU").unwrap_or_default();
+    let out = match choice.as_str() {
+        "fuzzel" => fuzzel(&message, &input),
+        "rofi" => rofi(&message, &input),
+        "" if installed("fuzzel") => fuzzel(&message, &input),
+        "" if installed("rofi") => rofi(&message, &input),
+        "" => Err("il faut installer fuzzel ou rofi".into()),
+        _ => Err("WAYWARDEN_MENU doit valoir fuzzel ou rofi".into()),
+    }?;
+    // Mêmes codes pour fuzzel et rofi.
     let action = match out.status.code() {
         Some(0) => Action::Both,
         Some(10) => Action::User,
@@ -159,8 +155,55 @@ fn menu(message: &str, items: &[String], terminal: bool) -> Result<Option<(usize
     Ok(index.filter(|i| *i < items.len()).map(|i| (i, action)))
 }
 
+fn installed(program: &str) -> bool {
+    std::env::var_os("PATH").is_some_and(|path| std::env::split_paths(&path).any(|dir| dir.join(program).is_file()))
+}
+
+// Des lettres pour les raccourcis : les chiffres par défaut demandent Maj en AZERTY.
+
+fn fuzzel(message: &str, input: &str) -> Result<Output, String> {
+    let args = [
+        "--dmenu",
+        "--index",
+        "--only-match",
+        "--minimal-lines",
+        "--width=80",
+        // Sous Sway, un mouvement de souris peut retirer le focus à fuzzel, qui se fermerait.
+        "--no-exit-on-keyboard-focus-loss",
+        "--override=key-bindings.custom-1=Mod1+i",
+        "--override=key-bindings.custom-2=Mod1+m",
+        "--override=key-bindings.custom-3=Mod1+c",
+        "--mesg",
+        message,
+    ];
+    pipe("fuzzel", &args, input)
+}
+
+fn rofi(message: &str, input: &str) -> Result<Output, String> {
+    // rofi lit le message comme du balisage Pango.
+    let message = message.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    let args = [
+        "-dmenu",
+        "-i",
+        "-no-custom",
+        "-format",
+        "i",
+        "-p",
+        "waywarden",
+        "-kb-custom-1",
+        "Alt+i",
+        "-kb-custom-2",
+        "Alt+m",
+        "-kb-custom-3",
+        "Alt+c",
+        "-mesg",
+        &message,
+    ];
+    pipe("rofi", &args, input)
+}
+
 /// Lance un programme en lui passant `input` par l'entrée standard, jamais en argument.
-fn pipe(program: &str, args: &[&str], input: &str) -> Result<std::process::Output, String> {
+fn pipe(program: &str, args: &[&str], input: &str) -> Result<Output, String> {
     let error = |e| format!("{program} : {e}");
     let mut child = Command::new(program)
         .args(args)

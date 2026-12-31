@@ -5,6 +5,7 @@
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 if [ "${1:-}" != --inside ]; then
+  out=$(realpath -m "${1:-$root/docs/demo.gif}")
   cargo build -q --release --manifest-path "$root/Cargo.toml"
   tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
   mkdir -m700 "$tmp/run" "$tmp/home"
@@ -26,8 +27,8 @@ CONF
   done <"$tmp/captions"
   ffmpeg -v error -y -i "$tmp/demo.mkv" \
     -vf "${filter}fps=8,split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" \
-    "$root/docs/demo.gif"
-  cat "$tmp/log"; ls -lh "$root/docs/demo.gif"; exit
+    "$out"
+  cat "$tmp/log"; ls -lh "$out"; exit
 fi
 
 tmp=$2; mkdir "$tmp/bin" "$tmp/profile" "$tmp/www"

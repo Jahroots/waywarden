@@ -2,8 +2,8 @@
 
 use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf, process::Command};
 
-/// Dossier du test et variable du compositeur simulé.
-struct Env(PathBuf, &'static str);
+/// Dossier du test, variable du compositeur simulé et menu imposé.
+struct Env(PathBuf, &'static str, &'static str);
 
 impl Env {
     /// `pick` : indice et code de sortie du faux fuzzel (0 Entrée, 10 à 12 raccourcis, 1 annulation).
@@ -16,7 +16,7 @@ impl Env {
         fs::write(dir.join("log"), "").unwrap();
         let secret = serde_json::json!({"data": {"username": "alice", "password": password, "totp": "x", "uris": []}});
         fs::write(dir.join("secret"), secret.to_string()).unwrap();
-        let env = Self(dir, "SWAYSOCK");
+        let env = Self(dir, "SWAYSOCK", "");
         env.script("swaymsg", &format!(r#"echo "{{\"id\":$(cat $D/focus),\"pid\":1,\"focused\":true,\"app_id\":\"{app}\"}}""#));
         env.script(
             "rbw",
@@ -46,6 +46,7 @@ esac"#,
             .env_remove("HYPRLAND_INSTANCE_SIGNATURE")
             .env_remove("NIRI_SOCKET")
             .env_remove("SWAYSOCK")
+            .env("WAYWARDEN_MENU", self.2)
             .env(self.1, "x")
             .env("D", &self.0)
             .env("XDG_RUNTIME_DIR", &self.0)
@@ -156,4 +157,26 @@ echo "{\"id\":$id,\"pid\":1,\"focused\":true,\"app_id\":\"$app\"}""#,
 #[test]
 fn never_targets_a_launcher() {
     assert_eq!(Env::new("onlylauncher", "lookapp", "secret", "0 0\n").run(), (false, String::new()));
+}
+
+#[test]
+fn rofi_menu() {
+    for (name, pick, expected) in [
+        ("rofi_enter", "0 0\n", "-d 5 - <alice>\n-k Tab <>\n-d 5 - <secret>\n"),
+        ("rofi_password", "0 11\n", "-d 5 - <secret>\n"),
+        ("rofi_cancel", " 1\n", ""),
+    ] {
+        let mut env = Env::new(name, "obsidian", "secret", pick);
+        env.2 = "rofi";
+        env.script("fuzzel", "exit 99");
+        env.script("rofi", "cat >/dev/null; read -r i code <$D/pick; [ -n \"$code\" ] || exit 1; echo $i; exit $code");
+        assert_eq!(env.run(), (true, expected.to_string()), "{name}");
+    }
+}
+
+#[test]
+fn unknown_menu_is_an_error() {
+    let mut env = Env::new("badmenu", "obsidian", "secret", "0 0\n");
+    env.2 = "xterm";
+    assert_eq!(env.run(), (false, String::new()));
 }
