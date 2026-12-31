@@ -60,7 +60,7 @@ Les autres navigateurs n'ont pas été testés. Si l'adresse est illisible, wayw
 | at-spi2-core | accessibilité | 2.62 |
 | libnotify | messages d'erreur | 0.8 |
 
-Sous Arch et CachyOS :
+Le paquet AUR les installe tous, sauf le menu. Pour compiler depuis les sources sous Arch et CachyOS :
 
 ```sh
 sudo pacman -S rbw fuzzel wtype at-spi2-core libnotify rustup
@@ -71,6 +71,14 @@ sudo pacman -S rbw fuzzel wtype at-spi2-core libnotify rustup
 La compilation demande Rust 1.89 ou plus récent. Les seules dépendances Rust directes sont `zbus` et `serde_json`.
 
 ## Installation
+
+Sur Arch et ses dérivées, depuis l'[AUR](https://aur.archlinux.org/packages/waywarden), avec fuzzel ou rofi comme menu :
+
+```sh
+paru -S waywarden fuzzel
+```
+
+Depuis les sources :
 
 ```sh
 cargo build --release
@@ -90,19 +98,19 @@ rbw login
 
 ### 2. Ajouter un raccourci
 
-Chaque exemple active aussi l'accessibilité à l'ouverture de session. Redémarre ensuite les navigateurs ouverts.
+Chaque exemple active aussi l'accessibilité à l'ouverture de session. Si tu as installé depuis les sources, écris `~/.local/bin/waywarden` au lieu de `waywarden` (avec `spawn-sh` au lieu de `spawn` dans niri). Redémarre ensuite les navigateurs ouverts.
 
 **Sway**
 
 ```
-bindsym $mod+Shift+p exec ~/.local/bin/waywarden
+bindsym $mod+Shift+p exec waywarden
 exec busctl --user set-property org.a11y.Bus /org/a11y/bus org.a11y.Status IsEnabled b true
 ```
 
 **Hyprland** (`hyprland.lua`)
 
 ```lua
-hl.bind("SUPER + SHIFT + P", hl.dsp.exec_cmd("~/.local/bin/waywarden"))
+hl.bind("SUPER + SHIFT + P", hl.dsp.exec_cmd("waywarden"))
 hl.on("hyprland.start", function ()
   hl.exec_cmd("busctl --user set-property org.a11y.Bus /org/a11y/bus org.a11y.Status IsEnabled b true")
 end)
@@ -114,7 +122,7 @@ end)
 spawn-at-startup "busctl" "--user" "set-property" "org.a11y.Bus" "/org/a11y/bus" "org.a11y.Status" "IsEnabled" "b" "true"
 
 binds {
-    Mod+Alt+P { spawn-sh "~/.local/bin/waywarden"; }
+    Mod+Alt+P { spawn "waywarden"; }
 }
 ```
 
@@ -177,6 +185,16 @@ docs/demo.sh        # régénère la démo dans un Sway sans écran, isolé de t
 | `src/window.rs` | fenêtre active et adresse de la page |
 | `src/urls.rs` | correspondance entre l'adresse et le coffre |
 | `src/vault.rs` | accès à `rbw` |
+
+Pour publier une version, mets à jour `Cargo.toml` et `Cargo.lock`, fusionne, puis joins l'archive des sources que le paquet AUR télécharge :
+
+```sh
+version=0.2.0
+git tag -s "v$version" -m "waywarden $version"
+git archive --prefix="waywarden-$version/" -o "waywarden-$version.tar.gz" "v$version"
+git push origin "v$version"
+gh release create "v$version" --verify-tag --generate-notes "waywarden-$version.tar.gz"
+```
 
 ## Licence
 

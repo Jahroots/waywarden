@@ -60,7 +60,7 @@ Other browsers have not been tested. When the address cannot be read, waywarden 
 | at-spi2-core | accessibility | 2.62 |
 | libnotify | error messages | 0.8 |
 
-On Arch-based distributions:
+The AUR package installs all of them except the menu. To build from source on Arch-based distributions:
 
 ```sh
 sudo pacman -S rbw fuzzel wtype at-spi2-core libnotify rustup
@@ -71,6 +71,14 @@ fuzzel is used when installed, rofi otherwise. Set `WAYWARDEN_MENU=rofi` or `WAY
 Building needs Rust 1.89 or later. The only direct Rust dependencies are `zbus` and `serde_json`.
 
 ## Installation
+
+On Arch-based distributions, from the [AUR](https://aur.archlinux.org/packages/waywarden), with fuzzel or rofi as the menu:
+
+```sh
+paru -S waywarden fuzzel
+```
+
+From source:
 
 ```sh
 cargo build --release
@@ -90,19 +98,19 @@ rbw login
 
 ### 2. Add a shortcut
 
-Each example also enables accessibility at login. Restart any open browser afterwards.
+Each example also enables accessibility at login. If you installed from source, write `~/.local/bin/waywarden` instead of `waywarden` (with `spawn-sh` instead of `spawn` in niri). Restart any open browser afterwards.
 
 **Sway**
 
 ```
-bindsym $mod+Shift+p exec ~/.local/bin/waywarden
+bindsym $mod+Shift+p exec waywarden
 exec busctl --user set-property org.a11y.Bus /org/a11y/bus org.a11y.Status IsEnabled b true
 ```
 
 **Hyprland** (`hyprland.lua`)
 
 ```lua
-hl.bind("SUPER + SHIFT + P", hl.dsp.exec_cmd("~/.local/bin/waywarden"))
+hl.bind("SUPER + SHIFT + P", hl.dsp.exec_cmd("waywarden"))
 hl.on("hyprland.start", function ()
   hl.exec_cmd("busctl --user set-property org.a11y.Bus /org/a11y/bus org.a11y.Status IsEnabled b true")
 end)
@@ -114,7 +122,7 @@ end)
 spawn-at-startup "busctl" "--user" "set-property" "org.a11y.Bus" "/org/a11y/bus" "org.a11y.Status" "IsEnabled" "b" "true"
 
 binds {
-    Mod+Alt+P { spawn-sh "~/.local/bin/waywarden"; }
+    Mod+Alt+P { spawn "waywarden"; }
 }
 ```
 
@@ -177,6 +185,16 @@ docs/demo.sh        # records the demo again in a headless Sway, isolated from y
 | `src/window.rs` | focused window and page address |
 | `src/urls.rs` | matching the address against the vault |
 | `src/vault.rs` | `rbw` access |
+
+To release a version, update `Cargo.toml` and `Cargo.lock`, merge, then attach the source archive that the AUR package downloads:
+
+```sh
+version=0.2.0
+git tag -s "v$version" -m "waywarden $version"
+git archive --prefix="waywarden-$version/" -o "waywarden-$version.tar.gz" "v$version"
+git push origin "v$version"
+gh release create "v$version" --verify-tag --generate-notes "waywarden-$version.tar.gz"
+```
 
 ## License
 
