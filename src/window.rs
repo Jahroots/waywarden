@@ -1,11 +1,11 @@
-//! Fenêtre active (Sway, Hyprland, niri) et page affichée (AT-SPI, l'accessibilité de Linux).
+//! Focused window (Sway, Hyprland, niri) and displayed page (AT-SPI, Linux accessibility).
 
 use serde_json::Value;
 use std::{collections::HashMap, collections::VecDeque, process::Command, time::Duration};
 use zbus::{Connection, Message, OwnedObjectPath, Variant, block_on, connection::Builder};
 
 pub struct Window {
-    /// Opaque : un nombre sous Sway et niri, une adresse sous Hyprland.
+    /// Opaque: a number on Sway and niri, an address on Hyprland.
     pub id: String,
     pub pid: u32,
     pub app: String,
@@ -14,17 +14,17 @@ pub struct Window {
 
 type Parser = fn(&Value) -> Option<Window>;
 
-/// Variable d'environnement du compositeur, commande qui décrit la fenêtre active, lecture du JSON.
+/// The compositor's environment variable, its command describing the focused window, its JSON parser.
 const COMPOSITORS: &[(&str, &[&str], Parser)] = &[
     ("SWAYSOCK", &["swaymsg", "-r", "-t", "get_tree"], find_focused),
     ("HYPRLAND_INSTANCE_SIGNATURE", &["hyprctl", "-j", "activewindow"], hyprland),
     ("NIRI_SOCKET", &["niri", "msg", "-j", "focused-window"], niri),
 ];
 
-/// `Ok(None)` : aucune fenêtre n'a le focus, par exemple quand un menu est ouvert.
+/// `Ok(None)`: no window has focus, for instance while a menu is open.
 pub fn focused() -> Result<Option<Window>, String> {
     for (var, command, parse) in COMPOSITORS {
-        // Une variable peut survivre à sa session : on passe au suivant si la commande échoue.
+        // A variable can outlive its session, so move on when the command fails.
         if std::env::var_os(var).is_some()
             && let Ok(out) = Command::new(command[0]).args(&command[1..]).output()
             && out.status.success()
@@ -33,7 +33,7 @@ pub fn focused() -> Result<Option<Window>, String> {
             return Ok(parse(&json));
         }
     }
-    Err("compositeur non pris en charge : il faut Sway, Hyprland ou niri".into())
+    Err("unsupported compositor: Sway, Hyprland or niri is required".into())
 }
 
 fn window(id: String, node: &Value, app: &Value, title: &Value) -> Option<Window> {
@@ -71,16 +71,16 @@ const ACTIVE: u32 = 1;
 const EDITABLE: u32 = 7;
 const FOCUSED: u32 = 12;
 const SHOWING: u32 = 25;
-/// Au-delà, l'arbre est anormal : mieux vaut passer en recherche manuelle.
+/// Beyond this the tree is abnormal: fall back to searching by hand.
 const MAX_NODES: usize = 3000;
 
 type Node = (String, OwnedObjectPath);
 
 #[derive(Default)]
 pub struct Page {
-    /// URL, seulement si une unique page web est visible dans la fenêtre.
+    /// Set only when exactly one web page is visible in the window.
     pub url: Option<String>,
-    /// Le curseur est dans l'interface du navigateur (barre d'adresse, recherche).
+    /// The cursor is in the browser's own interface (address bar, find bar).
     pub in_toolbar: bool,
 }
 
@@ -138,9 +138,9 @@ impl A11y {
             .deserialize()
     }
 
-    /// Page affichée dans `win`. Toute erreur donne une page sans URL.
+    /// Page displayed in `win`. Any error yields a page without a URL.
     pub fn page(&self, win: &Window) -> Page {
-        // Le navigateur signale sa fenêtre active un peu après Sway.
+        // The browser reports its active window slightly after the compositor.
         for _ in 0..10 {
             match self.read_page(win) {
                 Ok(Some(page)) => return page,
@@ -151,11 +151,11 @@ impl A11y {
         Page::default()
     }
 
-    /// `None` si l'application est connue mais qu'aucune de ses fenêtres n'est encore active.
+    /// `None` when the app is known but none of its windows is active yet.
     fn read_page(&self, win: &Window) -> zbus::Result<Option<Page>> {
         let root = (
             "org.a11y.atspi.Registry".to_string(),
-            OwnedObjectPath::try_from("/org/a11y/atspi/accessible/root").expect("chemin valide"),
+            OwnedObjectPath::try_from("/org/a11y/atspi/accessible/root").expect("valid path"),
         );
         let mut frames = Vec::new();
         for app in self.children(&root)? {
@@ -163,8 +163,8 @@ impl A11y {
                 frames.extend(self.children(&app)?);
             }
         }
-        // Chromium crée une fenêtre à part pour ses suggestions, et n'en déclare parfois aucune
-        // active : le titre donné par Sway départage, puis l'état ACTIVE si des titres sont égaux.
+        // Chromium opens a separate window for its suggestions and sometimes reports none as
+        // active: the compositor's title decides, then the ACTIVE state when titles are equal.
         if frames.len() > 1 {
             let titled = |f: &&Node| self.name(f).is_ok_and(|name| name == win.title);
             let same_title: Vec<Node> = frames.iter().filter(titled).cloned().collect();
@@ -185,12 +185,12 @@ impl A11y {
             if seen > MAX_NODES {
                 return Ok(Some(Page::default()));
             }
-            // Un nœud peut disparaître pendant le parcours.
+            // A node can vanish during the walk.
             let Ok(role) = self.role(&node) else { continue };
             if role == DOCUMENT_WEB {
-                // On ne descend pas dans la page : les iframes ne comptent pas.
+                // Do not descend into the page: iframes do not count.
                 if self.has(&node, &[SHOWING]) {
-                    // Les pages internes de Chromium n'ont pas d'URL lisible.
+                    // Chromium's internal pages have no readable URL.
                     urls.extend(self.url(&node).ok().flatten());
                 }
                 continue;
@@ -199,13 +199,13 @@ impl A11y {
             queue.extend(self.children(&node).unwrap_or_default());
         }
         urls.retain(|u| u.starts_with("https://") || u.starts_with("http://"));
-        // Plusieurs pages côte à côte : impossible de savoir laquelle recevra la saisie.
+        // Several pages side by side: no way to tell which one would receive the text.
         let url = if urls.len() == 1 { urls.pop() } else { None };
         Ok(Some(Page { url, in_toolbar }))
     }
 }
 
-/// Même processus, ou même bac à sable Flatpak (AT-SPI y voit le PID du proxy D-Bus).
+/// Same process, or same Flatpak sandbox (where AT-SPI sees the D-Bus proxy's PID).
 fn same_app(a: u32, b: u32) -> bool {
     let cgroup = |pid| std::fs::read_to_string(format!("/proc/{pid}/cgroup")).ok();
     a == b || matches!((cgroup(a), cgroup(b)), (Some(x), Some(y)) if x == y && x.contains("/app-flatpak-"))
@@ -224,7 +224,7 @@ mod tests {
                 {"id": 4, "focused": true, "pid": 11, "app_id": null, "name": "T", "window_properties": {"class": "X"}}]}]});
         let w = find_focused(&tree).unwrap();
         assert_eq!((w.id.as_str(), w.pid, w.app.as_str(), w.title.as_str()), ("4", 11, "X", "T"));
-        // Un espace de travail vide a le focus mais pas de PID.
+        // An empty workspace has focus but no PID.
         assert!(find_focused(&json!({"id": 1, "focused": true, "nodes": []})).is_none());
     }
 
@@ -232,7 +232,7 @@ mod tests {
     fn parses_hyprland_and_niri() {
         let w = hyprland(&json!({"address": "0x5f", "pid": 7, "class": "firefox", "title": "T"})).unwrap();
         assert_eq!((w.id.as_str(), w.pid, w.app.as_str(), w.title.as_str()), ("0x5f", 7, "firefox", "T"));
-        // Bureau vide, puis fenêtre XWayland sans PID connu.
+        // Empty desktop, then an XWayland window without a known PID.
         assert!(hyprland(&json!({})).is_none());
         assert!(hyprland(&json!({"address": "0x5f", "pid": -1})).is_none());
 

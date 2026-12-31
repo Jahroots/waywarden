@@ -1,14 +1,14 @@
-//! Correspondance entre l'URL de la page et les URI du coffre.
-//! En cas de doute, on ne propose rien : la recherche manuelle reste possible.
+//! Matches the page URL against the URIs in the vault.
+//! When in doubt, suggest nothing: searching by hand is always possible.
 
 #[derive(Debug, PartialEq, Clone)]
 pub struct Origin {
     pub scheme: String,
-    /// Hôte en minuscules, avec le port s'il n'est pas celui du protocole.
+    /// Lowercase host, with the port unless it is the scheme's default.
     pub host: String,
 }
 
-/// Origine d'une URL http(s). Une URI sans protocole est traitée comme du https.
+/// Origin of an http(s) URL. A URI without a scheme is treated as https.
 pub fn origin(url: &str) -> Option<Origin> {
     let url = url.trim();
     let (scheme, rest) = url.split_once("://").unwrap_or(("https", url));
@@ -19,7 +19,7 @@ pub fn origin(url: &str) -> Option<Origin> {
         _ => return None,
     };
     let authority = rest.split(['/', '?', '#', '\\']).next()?;
-    // Dans https://banque.fr@pirate.com, l'hôte réel est pirate.com.
+    // In https://bank.com@evil.com, the real host is evil.com.
     let host = authority.rsplit('@').next()?.to_ascii_lowercase();
     let host = host.strip_suffix(default_port).unwrap_or(&host);
     if host.is_empty() || host.contains(char::is_whitespace) {
@@ -28,21 +28,21 @@ pub fn origin(url: &str) -> Option<Origin> {
     Some(Origin { scheme, host: host.to_string() })
 }
 
-/// Même hôte, ou page sur un sous-domaine de l'hôte enregistré.
-// ponytail: suffixe strict au lieu du domaine de base (Public Suffix List). Une entrée
-// « accounts.x.com » n'est pas proposée sur « mail.x.com » ; crate `psl` si ça gêne.
+/// Same host, or a page on a subdomain of the saved host.
+// ponytail: strict suffix instead of the base domain (Public Suffix List). A login saved for
+// accounts.x.com is not suggested on mail.x.com; use the `psl` crate if that hurts.
 fn same_domain(saved: &Origin, page: &Origin) -> bool {
     let base = saved.host.strip_prefix("www.").unwrap_or(&saved.host);
     saved.scheme == page.scheme && (page.host == base || page.host.ends_with(&format!(".{base}")))
 }
 
-/// Filtre large, sans tenir compte du mode de correspondance.
+/// Broad filter that ignores the match mode.
 pub fn may_match(saved: &str, page: &str) -> bool {
     matches!((origin(saved), origin(page)), (Some(s), Some(p)) if same_domain(&s, &p))
 }
 
-/// Règles de Bitwarden : 0 domaine (défaut), 1 hôte, 2 commence par, 3 exact, 4 regex, 5 jamais.
-// ponytail: les regex ne sont jamais proposées ; crate `regex` si le coffre en contient.
+/// Bitwarden's rules: 0 domain (default), 1 host, 2 starts with, 3 exact, 4 regex, 5 never.
+// ponytail: regex entries are never suggested; use the `regex` crate if vaults need them.
 pub fn matches(saved: &str, mode: u64, page: &str) -> bool {
     if !may_match(saved, page) {
         return false;

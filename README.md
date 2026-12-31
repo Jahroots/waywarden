@@ -1,144 +1,183 @@
 # waywarden
 
-Remplit tes identifiants Bitwarden sous [Sway](https://swaywm.org), dans les navigateurs, les applications et les terminaux, avec un seul raccourci et sans extension de navigateur.
+*[Français](README.fr.md)*
 
-> Projet personnel, non affilié à Bitwarden, Inc. Seul Sway est pris en charge pour l'instant.
+Fills your Bitwarden logins on Wayland (Sway, Hyprland, niri): in browsers, desktop apps and terminals, with one shortcut and no browser extension.
 
-![Démo : le menu propose les comptes du site, remplit les champs, puis alerte sur une adresse inconnue](docs/demo.gif)
+> Personal project, not affiliated with Bitwarden, Inc.
 
-*Démo enregistrée avec un faux coffre et des identifiants fictifs.*
+![Demo: the menu offers the logins for the site, fills the form, then warns about an unknown address](docs/demo.gif)
 
-## Fonctionnement
+*Recorded with a simulated vault and made-up credentials.*
 
-1. Clique dans le champ à remplir, puis appuie sur le raccourci.
-2. `waywarden` demande à Sway quelle fenêtre est active. Dans un navigateur, il lit l'adresse de la page par l'accessibilité de Linux (AT-SPI).
-3. Le menu propose les comptes enregistrés pour ce site.
-4. Il vérifie que la fenêtre et le site n'ont pas changé, puis tape les identifiants. **Il n'appuie jamais sur Entrée** : c'est toi qui valides.
+## How it works
 
-| Touche dans le menu | Saisie |
+1. Click the field to fill, then press the shortcut.
+2. waywarden asks the compositor which window is focused. In a browser, it reads the page address through Linux accessibility (AT-SPI).
+3. The menu offers the logins saved for that site.
+4. It checks that the window and site have not changed, then types the login. **It never presses Enter**: submitting is up to you.
+
+| Key in the menu | Types |
 |---|---|
-| Entrée | Identifiant, Tab, mot de passe |
-| Alt+i | Identifiant seul |
-| Alt+m | Mot de passe seul |
-| Alt+c | Code 2FA (TOTP) |
-| Échap | Rien |
+| Enter | Username, Tab, password |
+| Alt+i | Username only |
+| Alt+m | Password only |
+| Alt+c | 2FA code (TOTP) |
+| Escape | Nothing |
 
-- **Adresse absente du coffre** : le menu affiche une alerte, car il peut s'agir d'hameçonnage. La recherche dans tout le coffre reste possible.
-- **Adresse illisible, ou application de bureau** : le menu affiche « Adresse non vérifiée » et tous les comptes. À toi de vérifier où tu te trouves.
-- **Terminal** : seul le mot de passe peut être saisi. Vérifie d'abord que l'invite masque la saisie.
+- **Address not in your vault**: the menu shows a warning, since it may be a phishing site. You can still search the whole vault.
+- **Unreadable address, or desktop app**: the menu shows "Address not verified" and every login. Check for yourself where you are.
+- **Terminal**: only the password can be typed. Make sure the prompt hides it first.
 
-## Navigateurs
+## Supported environments
 
-| Navigateur | Lecture de l'adresse | Réglage nécessaire |
+| Compositor | Status |
+|---|---|
+| Sway | ✅ tested |
+| Hyprland | 🧪 experimental, not tested in a real session yet |
+| niri | 🧪 experimental, not tested in a real session yet |
+
+GNOME and KDE are not supported.
+
+| Browser | Reads the address | Needs |
 |---|---|---|
-| Firefox | ✅ | accessibilité |
-| Zen | ✅ | accessibilité |
-| Brave | ✅ | accessibilité et option de lancement |
-| Chromium | ✅ | accessibilité et option de lancement |
-| Chrome (Flatpak) | ✅ | accessibilité et option de lancement |
-| Sanderling | ❌ recherche manuelle | n'expose rien à l'accessibilité |
+| Firefox | ✅ | accessibility |
+| Zen | ✅ | accessibility |
+| Brave | ✅ | accessibility and a launch flag |
+| Chromium | ✅ | accessibility and a launch flag |
+| Chrome (Flatpak) | ✅ | accessibility and a launch flag |
+| Sanderling | ❌ search by hand | exposes nothing to accessibility |
 
-Les autres navigateurs n'ont pas été testés. Si l'adresse est illisible, `waywarden` passe en recherche manuelle.
+Other browsers have not been tested. When the address cannot be read, waywarden falls back to searching by hand.
 
-## Dépendances
+## Requirements
 
-| Programme | Rôle | Version testée |
+| Program | Used for | Tested version |
 |---|---|---|
-| [Sway](https://swaywm.org) | fenêtre active | 1.12 |
-| [rbw](https://github.com/doy/rbw) | accès au coffre (client Bitwarden non officiel) | 1.15.0 |
-| [fuzzel](https://codeberg.org/dnkl/fuzzel) | menu | 1.15.1 |
-| [wtype](https://github.com/atx/wtype) | saisie au clavier | 0.4 |
-| at-spi2-core | accessibilité | 2.62 |
-| libnotify | messages d'erreur | 0.8 |
+| [rbw](https://github.com/doy/rbw) | vault access (unofficial Bitwarden client) | 1.15.0 |
+| [fuzzel](https://codeberg.org/dnkl/fuzzel) or [rofi](https://github.com/davatorium/rofi) | menu | 1.15.1 / 2.1.2 |
+| [wtype](https://github.com/atx/wtype) | typing | 0.4 |
+| at-spi2-core | accessibility | 2.62 |
+| libnotify | error messages | 0.8 |
 
-Sous Arch et CachyOS :
+On Arch-based distributions:
 
 ```sh
-sudo pacman -S sway rbw fuzzel wtype at-spi2-core libnotify rustup
+sudo pacman -S rbw fuzzel wtype at-spi2-core libnotify rustup
 ```
 
-La compilation demande Rust 1.89 ou plus récent. Les seules dépendances Rust directes sont `zbus` et `serde_json`.
+fuzzel is used when installed, rofi otherwise. Set `WAYWARDEN_MENU=rofi` or `WAYWARDEN_MENU=fuzzel` to choose.
+
+Building needs Rust 1.89 or later. The only direct Rust dependencies are `zbus` and `serde_json`.
 
 ## Installation
 
 ```sh
 cargo build --release
 install -Dm755 target/release/waywarden ~/.local/bin/waywarden
+install -Dm644 assets/waywarden.desktop ~/.local/share/applications/waywarden.desktop
 ```
 
-### 1. Connecter le coffre
+### 1. Connect your vault
 
 ```sh
-rbw config set email toi@example.com
-rbw register   # seulement si le serveur Bitwarden le demande
+rbw config set email you@example.com
+rbw register   # only if the Bitwarden server asks for it
 rbw login
 ```
 
-`rbw` accepte la double authentification par e-mail, application ou YubiKey OTP, mais ni passkey (WebAuthn) ni Duo.
+`rbw` supports two-step login by email, authenticator app or YubiKey OTP, but not passkeys (WebAuthn) or Duo.
 
-### 2. Configurer Sway
+### 2. Add a shortcut
+
+Each example also enables accessibility at login. Restart any open browser afterwards.
+
+**Sway**
 
 ```
 bindsym $mod+Shift+p exec ~/.local/bin/waywarden
 exec busctl --user set-property org.a11y.Bus /org/a11y/bus org.a11y.Status IsEnabled b true
 ```
 
-La seconde ligne active l'accessibilité à chaque session. Redémarre ensuite les navigateurs ouverts.
+**Hyprland** (`hyprland.lua`)
 
-### 3. Navigateurs basés sur Chromium
+```lua
+hl.bind("SUPER + SHIFT + P", hl.dsp.exec_cmd("~/.local/bin/waywarden"))
+hl.on("hyprland.start", function ()
+  hl.exec_cmd("busctl --user set-property org.a11y.Bus /org/a11y/bus org.a11y.Status IsEnabled b true")
+end)
+```
 
-Ajoute cette option dans `~/.config/brave-flags.conf` ou `~/.config/chromium-flags.conf` :
+**niri** (`Mod+Shift+P` turns the monitors off in the default config, hence another key; add the bind to your existing `binds` section)
+
+```kdl
+spawn-at-startup "busctl" "--user" "set-property" "org.a11y.Bus" "/org/a11y/bus" "org.a11y.Status" "IsEnabled" "b" "true"
+
+binds {
+    Mod+Alt+P { spawn-sh "~/.local/bin/waywarden"; }
+}
+```
+
+### 3. Chromium-based browsers
+
+Add this flag to `~/.config/brave-flags.conf` or `~/.config/chromium-flags.conf`:
 
 ```
 --force-renderer-accessibility
 ```
 
-Chrome en Flatpak ne lit pas ces fichiers : passe l'option à son lancement.
+Chrome from Flatpak does not read these files: pass the flag when launching it.
 
-### 4. Verrouiller le coffre avec l'écran (conseillé)
+### 4. Lock the vault with the screen (recommended)
 
-Par défaut, `rbw` reverrouille le coffre au bout d'une heure. Pour le faire aussi avec l'écran, utilise un script comme commande de verrouillage :
+By default, `rbw` locks the vault again after an hour. To also lock it with the screen, use a script as your lock command:
 
 ```sh
 #!/bin/sh
-# Un échec de rbw ne doit jamais empêcher le verrouillage de l'écran.
+# A failure in rbw must never prevent the screen from locking.
 timeout 2 rbw lock
 exec swaylock
 ```
 
-## Sécurité et limites
+## Starting it from a launcher
 
-- Les mots de passe passent à `wtype` par l'entrée standard : jamais en argument, dans le presse-papiers ou sur le disque.
-- **Le champ n'est pas vérifié.** `waywarden` contrôle le site et refuse la barre d'adresse, mais pas quel champ de la page a le curseur. Un mot de passe peut donc finir dans un champ visible, ou dans une iframe.
-- **L'accessibilité a un coût** : tout programme de ta session peut lire le contenu des pages ouvertes, et les navigateurs peuvent ralentir.
-- **`rbw` est un outil tiers** qui reçoit ton mot de passe maître.
-- **La correspondance est plus stricte que celle de Bitwarden** : une entrée `accounts.example.com` n'est pas proposée sur `mail.example.com`, une entrée en `https` n'est jamais proposée en `http`, et les règles par expression régulière sont ignorées.
-- Si deux pages web sont visibles côte à côte dans la même fenêtre, `waywarden` passe en recherche manuelle.
+The `.desktop` file makes waywarden show up as an app in launchers such as rofi, walker, vicinae or [look](https://github.com/kunkka19xx/look). It waits for the launcher to close, then targets the window underneath. The launcher never sees your logins, so it cannot index or cache them.
 
-## Dépannage
+If the launcher does not find `waywarden`, `~/.local/bin` is probably missing from your session's `PATH`: put the full path in the file's `Exec` line.
 
-| Message | Que faire |
+## Security and limits
+
+- Passwords reach `wtype` through standard input: never as an argument, in the clipboard or on disk.
+- **The field is not checked.** waywarden verifies the site and refuses the address bar, but not which field of the page has the cursor. A password can end up in a visible field, or in an iframe.
+- **Accessibility has a cost**: any program in your session can read the pages you have open, and browsers may slow down.
+- **`rbw` is a third-party tool** that receives your master password.
+- **Matching is stricter than Bitwarden's**: a login for `accounts.example.com` is not offered on `mail.example.com`, an `https` login is never offered on `http`, and regular expression rules are ignored.
+- When two web pages are visible side by side in one window, waywarden falls back to searching by hand.
+
+## Troubleshooting
+
+| Message | What to do |
 |---|---|
-| « Adresse non vérifiée » dans un navigateur pris en charge | Active l'accessibilité, vérifie l'option de lancement, puis redémarre le navigateur |
-| « Aucun identifiant » sur un site connu | Compare le domaine affiché à celui enregistré dans Bitwarden |
-| « le curseur est dans la barre du navigateur » | Clique dans le champ à remplir, puis relance |
-| « rbw a échoué » | Lance `rbw unlock` dans un terminal |
+| "Address not verified" in a supported browser | Enable accessibility, check the launch flag, then restart the browser |
+| "No login for" a site you know | Compare the domain shown with the one saved in Bitwarden |
+| "the cursor is in the browser toolbar" | Click the field to fill, then try again |
+| "rbw failed" | Run `rbw unlock` in a terminal |
 
-## Développement
+## Development
 
 ```sh
-cargo test          # tests automatiques, sans navigateur ni coffre
-tests/e2e.sh        # vrais navigateurs, rbw simulé ; ne touche ni au clavier ni à la souris
-docs/demo.sh        # régénère la démo dans un Sway sans écran, isolé de ta session
+cargo test          # automated tests, no browser or vault needed
+tests/e2e.sh        # real browsers on Sway, simulated rbw; hands off the keyboard and mouse
+docs/demo.sh        # records the demo again in a headless Sway, isolated from your session
 ```
 
-| Fichier | Rôle |
+| File | Role |
 |---|---|
-| `src/main.rs` | déroulement, menu et saisie |
-| `src/window.rs` | fenêtre active et adresse de la page |
-| `src/urls.rs` | correspondance entre l'adresse et le coffre |
-| `src/vault.rs` | accès à `rbw` |
+| `src/main.rs` | flow, menu and typing |
+| `src/window.rs` | focused window and page address |
+| `src/urls.rs` | matching the address against the vault |
+| `src/vault.rs` | `rbw` access |
 
-## Licence
+## License
 
 [MIT](LICENSE)

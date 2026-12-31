@@ -1,12 +1,12 @@
-//! Déroulement complet avec de faux swaymsg, rbw, fuzzel et wtype. Identifiants fictifs.
+//! Full runs with fake compositor, rbw, menu and wtype commands. Made-up credentials.
 
 use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf, process::Command};
 
-/// Dossier du test, variable du compositeur simulé et menu imposé.
+/// Test directory, variable of the simulated compositor and forced menu.
 struct Env(PathBuf, &'static str, &'static str);
 
 impl Env {
-    /// `pick` : indice et code de sortie du faux fuzzel (0 Entrée, 10 à 12 raccourcis, 1 annulation).
+    /// `pick`: index and exit code of the fake menu (0 Enter, 10 to 12 shortcuts, 1 cancel).
     fn new(name: &str, app: &str, password: &str, pick: &str) -> Self {
         let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
         let _ = fs::remove_dir_all(&dir);
@@ -21,7 +21,7 @@ impl Env {
         env.script(
             "rbw",
             r#"case $1 in
-list) echo '[{"id":"id-1","name":"Démo","user":"alice","uris":[],"type":"Login"}]' ;;
+list) echo '[{"id":"id-1","name":"Demo","user":"alice","uris":[],"type":"Login"}]' ;;
 get) cat $D/secret ;;
 code) echo 123456 ;;
 esac"#,
@@ -38,7 +38,7 @@ esac"#,
         fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
     }
 
-    /// Code de sortie et saisies envoyées à wtype.
+    /// Exit status and what was sent to wtype.
     fn run(&self) -> (bool, String) {
         let path = format!("{}:/usr/bin:/bin", self.0.join("bin").display());
         let status = Command::new(env!("CARGO_BIN_EXE_waywarden"))
@@ -95,7 +95,7 @@ fn terminal_only_types_password() {
 
 #[test]
 fn cancel_types_nothing() {
-    // Annulation, sortie vide, indice invalide, indice hors liste.
+    // Cancelled, empty output, invalid index, index out of range.
     for (name, pick) in [("c1", "0 1\n"), ("c2", "\n"), ("c3", "-1 0\n"), ("c4", "9 0\n")] {
         assert_eq!(Env::new(name, "obsidian", "secret", pick).run(), (true, String::new()), "{name}");
     }
@@ -144,7 +144,7 @@ fn unknown_compositor_is_an_error() {
 #[test]
 fn waits_for_the_launcher_to_close() {
     let env = Env::new("launcher", "obsidian", "secret", "0 11\n");
-    // look a le focus aux deux premiers appels, puis rend la main.
+    // look has focus for the first two calls, then hands it back.
     env.script(
         "swaymsg",
         r#"echo x >>$D/calls

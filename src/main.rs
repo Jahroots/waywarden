@@ -1,4 +1,4 @@
-//! Remplit un identifiant Bitwarden dans la fenêtre active (Sway, Hyprland, niri).
+//! Fills a Bitwarden login into the focused window (Sway, Hyprland, niri).
 
 mod urls;
 mod vault;
@@ -12,18 +12,18 @@ use std::{
 };
 use window::{A11y, Page, Window};
 
-/// Dans un terminal, on ne tape que le mot de passe.
+/// In a terminal, only the password is ever typed.
 const TERMINALS: &[&str] = &[
     "foot", "footclient", "kitty", "Alacritty", "com.mitchellh.ghostty", "org.wezfurlong.wezterm", "org.kde.konsole",
     "XTerm",
 ];
 
-/// Lanceurs qui sont de vraies fenêtres et gardent le focus un instant après avoir lancé waywarden.
-/// Les autres (rofi, walker, fuzzel…) sont des surfaces que les compositeurs ne listent pas.
+/// Launchers that are real windows and keep focus for a moment after starting waywarden.
+/// Others (rofi, walker, fuzzel...) are layer surfaces, which compositors do not list as windows.
 const LAUNCHERS: &[&str] = &["lookapp"];
 
 enum Action {
-    /// Identifiant, Tab, mot de passe. Seulement le mot de passe s'il n'y a pas d'identifiant.
+    /// Username, Tab, password. Only the password when there is no username.
     Both,
     User,
     Password,
@@ -34,7 +34,7 @@ fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("waywarden : {e}");
+            eprintln!("waywarden: {e}");
             let _ = Command::new("notify-send").args(["-a", "waywarden", "Bitwarden", &e]).status();
             ExitCode::FAILURE
         }
@@ -42,9 +42,9 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<(), String> {
-    // Un second appui sur le raccourci ne doit pas ouvrir un second menu.
-    let dir = std::env::var("XDG_RUNTIME_DIR").map_err(|_| "XDG_RUNTIME_DIR n'est pas défini")?;
-    let lock = std::fs::File::create(format!("{dir}/waywarden.lock")).map_err(|e| format!("verrou : {e}"))?;
+    // Pressing the shortcut twice must not open a second menu.
+    let dir = std::env::var("XDG_RUNTIME_DIR").map_err(|_| "XDG_RUNTIME_DIR is not set")?;
+    let lock = std::fs::File::create(format!("{dir}/waywarden.lock")).map_err(|e| format!("lock file: {e}"))?;
     if lock.try_lock().is_err() {
         return Ok(());
     }
@@ -59,14 +59,14 @@ fn run() -> Result<(), String> {
     let target = Target { win, a11y, page };
 
     let Some((id, secret, action)) = choose(target.page.url.as_deref(), terminal)? else { return Ok(()) };
-    let user = || secret.user.as_deref().ok_or("cet identifiant n'a pas de nom d'utilisateur");
-    let password = || secret.password.as_deref().ok_or("cet identifiant n'a pas de mot de passe");
+    let user = || secret.user.as_deref().ok_or("this login has no username");
+    let password = || secret.password.as_deref().ok_or("this login has no password");
     match action {
         Action::User | Action::Totp if terminal => {
-            Err("dans un terminal, seul le mot de passe peut être saisi".into())
+            Err("only the password can be typed into a terminal".into())
         }
         Action::User => target.type_text(user()?),
-        Action::Totp if !secret.has_totp => Err("cet identifiant n'a pas de code 2FA".into()),
+        Action::Totp if !secret.has_totp => Err("this login has no 2FA code".into()),
         Action::Totp => target.type_text(&vault::totp(&id)?),
         Action::Both if !terminal && secret.user.is_some() => {
             let password = password()?;
@@ -80,27 +80,27 @@ fn run() -> Result<(), String> {
     }
 }
 
-/// Lancé depuis un lanceur, il faut attendre que celui-ci se ferme.
+/// When started from a launcher, wait for it to close.
 fn wait_for_window() -> Result<Window, String> {
     let deadline = Instant::now() + Duration::from_secs(1);
     loop {
         match window::focused()? {
             Some(win) if !LAUNCHERS.contains(&win.app.as_str()) => return Ok(win),
-            _ if Instant::now() > deadline => return Err("aucune fenêtre active".into()),
+            _ if Instant::now() > deadline => return Err("no focused window".into()),
             _ => sleep(Duration::from_millis(50)),
         }
     }
 }
 
-const IN_TOOLBAR: &str = "le curseur est dans la barre du navigateur : clique d'abord dans le champ à remplir";
+const IN_TOOLBAR: &str = "the cursor is in the browser toolbar: click the field to fill first";
 
 fn choose(url: Option<&str>, terminal: bool) -> Result<Option<(String, vault::Secret, Action)>, String> {
     let entries = vault::logins()?;
     let label = |e: &vault::Entry| if e.user.is_empty() { e.name.clone() } else { format!("{} — {}", e.name, e.user) };
 
     let message = match url {
-        None if terminal => "Vérifie que l'invite masque la saisie.".to_string(),
-        None => "Adresse non vérifiée : contrôle toi-même le site ou l'application.".to_string(),
+        None if terminal => "Make sure the prompt hides what you type.".to_string(),
+        None => "Address not verified: check the site or app yourself.".to_string(),
         Some(url) => {
             let mut found = Vec::new();
             for e in entries.iter().filter(|e| e.uris.iter().any(|u| urls::may_match(u, url))) {
@@ -116,7 +116,7 @@ fn choose(url: Option<&str>, terminal: bool) -> Result<Option<(String, vault::Se
                 let (entry, secret) = found.swap_remove(i);
                 return Ok(Some((entry.id.clone(), secret, action)));
             }
-            format!("⚠ Aucun identifiant pour {host}\nSite absent du coffre, ou hameçonnage.")
+            format!("⚠ No login for {host}\nNot in your vault, or a phishing site.")
         }
     };
     let labels: Vec<_> = entries.iter().map(label).collect();
@@ -124,13 +124,13 @@ fn choose(url: Option<&str>, terminal: bool) -> Result<Option<(String, vault::Se
     Ok(Some((entries[i].id.clone(), vault::secret(&entries[i].id)?, action)))
 }
 
-/// Affiche les identifiants et renvoie l'indice et l'action choisis, ou `None` en cas d'annulation.
+/// Shows the logins and returns the chosen index and action, or `None` when cancelled.
 fn menu(message: &str, items: &[String], terminal: bool) -> Result<Option<(usize, Action)>, String> {
     let lines: Vec<String> = items.iter().map(|s| s.replace(char::is_control, " ")).collect();
     let keys = if terminal {
-        "Entrée : mot de passe"
+        "Enter: password"
     } else {
-        "Entrée : tout · Alt+i : identifiant · Alt+m : mot de passe · Alt+c : code 2FA"
+        "Enter: both · Alt+i: username · Alt+m: password · Alt+c: 2FA code"
     };
     let message = format!("{message}\n{keys}");
     let input = lines.join("\n");
@@ -140,10 +140,10 @@ fn menu(message: &str, items: &[String], terminal: bool) -> Result<Option<(usize
         "rofi" => rofi(&message, &input),
         "" if installed("fuzzel") => fuzzel(&message, &input),
         "" if installed("rofi") => rofi(&message, &input),
-        "" => Err("il faut installer fuzzel ou rofi".into()),
-        _ => Err("WAYWARDEN_MENU doit valoir fuzzel ou rofi".into()),
+        "" => Err("install fuzzel or rofi".into()),
+        _ => Err("WAYWARDEN_MENU must be fuzzel or rofi".into()),
     }?;
-    // Mêmes codes pour fuzzel et rofi.
+    // fuzzel and rofi share these exit codes.
     let action = match out.status.code() {
         Some(0) => Action::Both,
         Some(10) => Action::User,
@@ -159,7 +159,7 @@ fn installed(program: &str) -> bool {
     std::env::var_os("PATH").is_some_and(|path| std::env::split_paths(&path).any(|dir| dir.join(program).is_file()))
 }
 
-// Des lettres pour les raccourcis : les chiffres par défaut demandent Maj en AZERTY.
+// Letters as shortcuts: the default digits need Shift on some layouts, such as AZERTY.
 
 fn fuzzel(message: &str, input: &str) -> Result<Output, String> {
     let args = [
@@ -168,7 +168,7 @@ fn fuzzel(message: &str, input: &str) -> Result<Output, String> {
         "--only-match",
         "--minimal-lines",
         "--width=80",
-        // Sous Sway, un mouvement de souris peut retirer le focus à fuzzel, qui se fermerait.
+        // On Sway, moving the mouse can take focus away from fuzzel, which would then close.
         "--no-exit-on-keyboard-focus-loss",
         "--override=key-bindings.custom-1=Mod1+i",
         "--override=key-bindings.custom-2=Mod1+m",
@@ -180,7 +180,7 @@ fn fuzzel(message: &str, input: &str) -> Result<Output, String> {
 }
 
 fn rofi(message: &str, input: &str) -> Result<Output, String> {
-    // rofi lit le message comme du balisage Pango.
+    // rofi reads the message as Pango markup.
     let message = message.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
     let args = [
         "-dmenu",
@@ -202,26 +202,26 @@ fn rofi(message: &str, input: &str) -> Result<Output, String> {
     pipe("rofi", &args, input)
 }
 
-/// Lance un programme en lui passant `input` par l'entrée standard, jamais en argument.
+/// Runs a program with `input` on stdin, never as an argument.
 fn pipe(program: &str, args: &[&str], input: &str) -> Result<Output, String> {
-    let error = |e| format!("{program} : {e}");
+    let error = |e| format!("{program}: {e}");
     let mut child = Command::new(program)
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
         .map_err(error)?;
-    // Un programme qui se ferme sans tout lire est signalé par son code de sortie.
-    let _ = child.stdin.take().expect("stdin redirigé").write_all(input.as_bytes());
+    // A program that exits before reading everything is caught by its exit code.
+    let _ = child.stdin.take().expect("stdin is piped").write_all(input.as_bytes());
     child.wait_with_output().map_err(error)
 }
 
 fn wtype(args: &[&str], input: &str) -> Result<(), String> {
     let ok = pipe("wtype", args, input)?.status.success();
-    ok.then_some(()).ok_or("wtype n'a pas pu saisir le texte".into())
+    ok.then_some(()).ok_or("wtype could not type the text".into())
 }
 
-/// Là où l'utilisateur a demandé la saisie.
+/// Where the user asked for the login to be typed.
 struct Target {
     win: Window,
     a11y: Option<A11y>,
@@ -229,11 +229,11 @@ struct Target {
 }
 
 impl Target {
-    /// Attend que la fenêtre d'origine retrouve le focus, sur le même site, sinon refuse.
+    /// Waits for the original window to regain focus, on the same site, or refuses.
     fn check(&self) -> Result<(), String> {
         let deadline = Instant::now() + Duration::from_millis(1500);
         loop {
-            // Le titre peut changer pendant la saisie : on compare l'identifiant de la fenêtre.
+            // The title may change while typing, so compare window ids.
             let win = window::focused()?.filter(|w| w.id == self.win.id);
             let same_window = win.is_some();
             let page = match (&self.a11y, &self.page.url, &win) {
@@ -248,19 +248,19 @@ impl Target {
                 return Ok(());
             }
             if Instant::now() > deadline {
-                return Err("la fenêtre ou le site a changé : rien de plus n'a été saisi".into());
+                return Err("the window or site changed: nothing more was typed".into());
             }
             sleep(Duration::from_millis(50));
         }
     }
 
     fn type_text(&self, text: &str) -> Result<(), String> {
-        // Un retour à la ligne validerait le formulaire ou la commande.
+        // A newline would submit the form or run the command.
         if text.contains(char::is_control) {
-            return Err("cette valeur contient un caractère de contrôle : saisie refusée".into());
+            return Err("this value contains a control character: refusing to type it".into());
         }
         self.check()?;
-        // Laisse le menu se fermer et rendre le clavier à la fenêtre.
+        // Let the menu close and hand the keyboard back to the window.
         sleep(Duration::from_millis(150));
         self.check()?;
         wtype(&["-d", "5", "-"], text)

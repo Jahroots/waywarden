@@ -1,5 +1,5 @@
-//! Accès au coffre. Seul module qui connaît `rbw`.
-//! Pas de `Debug` sur `Secret` : rien ne doit pouvoir l'écrire dans un log.
+//! Vault access. The only module that knows about `rbw`.
+//! `Secret` has no `Debug`: nothing should be able to log it.
 
 use serde_json::Value;
 use std::process::{Command, Stdio};
@@ -15,7 +15,7 @@ pub struct Secret {
     pub user: Option<String>,
     pub password: Option<String>,
     pub has_totp: bool,
-    /// URI et mode de correspondance (voir `urls::matches`).
+    /// URI and match mode (see `urls::matches`).
     pub uris: Vec<(String, u64)>,
 }
 
@@ -24,22 +24,22 @@ fn rbw(args: &[&str]) -> Result<String, String> {
         .args(args)
         .stderr(Stdio::inherit())
         .output()
-        .map_err(|e| format!("rbw ne se lance pas : {e}"))?;
+        .map_err(|e| format!("cannot start rbw: {e}"))?;
     if !out.status.success() {
-        return Err("rbw a échoué ou le déverrouillage a été annulé. Teste « rbw unlock » dans un terminal.".into());
+        return Err("rbw failed or unlocking was cancelled. Try `rbw unlock` in a terminal.".into());
     }
-    String::from_utf8(out.stdout).map_err(|_| "réponse illisible de rbw".into())
+    String::from_utf8(out.stdout).map_err(|_| "unreadable reply from rbw".into())
 }
 
 fn json(args: &[&str]) -> Result<Value, String> {
-    serde_json::from_str(&rbw(args)?).map_err(|_| "réponse inattendue de rbw".into())
+    serde_json::from_str(&rbw(args)?).map_err(|_| "unexpected reply from rbw".into())
 }
 
 fn text(v: &Value) -> Option<String> {
     v.as_str().filter(|s| !s.is_empty()).map(String::from)
 }
 
-/// Identifiants du coffre, sans secret. `rbw` demande le déverrouillage si besoin.
+/// Logins in the vault, without secrets. `rbw` asks to unlock if needed.
 pub fn logins() -> Result<Vec<Entry>, String> {
     Ok(parse_logins(&json(&["list", "--raw"])?))
 }
