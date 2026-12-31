@@ -167,7 +167,7 @@ If the launcher does not find `waywarden`, `~/.local/bin` is probably missing fr
 
 ```sh
 cargo test          # automated tests, no browser or vault needed
-tests/e2e.sh        # real browsers on Sway, simulated rbw; hands off the keyboard and mouse
+tests/headless.sh tests/e2e.sh firefox zen brave chromium   # real browsers in an isolated, headless Sway
 docs/demo.sh        # records the demo again in a headless Sway, isolated from your session
 ```
 

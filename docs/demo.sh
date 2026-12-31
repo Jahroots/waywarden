@@ -9,18 +9,7 @@ if [ "${1:-}" != --inside ]; then
   out=$(realpath -m "${1:-$root/docs/demo.gif}")
   cargo build -q --release --manifest-path "$root/Cargo.toml"
   tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-  mkdir -m700 "$tmp/run" "$tmp/home"
-  cat >"$tmp/sway.conf" <<CONF
-output HEADLESS-1 resolution 960x600 bg #2b303b solid_color
-default_border none
-exec "$root/docs/demo.sh" --inside "$tmp" >"$tmp/log" 2>&1; swaymsg exit
-CONF
-  env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK -u DBUS_SESSION_BUS_ADDRESS HOME="$tmp/home" XDG_RUNTIME_DIR="$tmp/run" \
-    XDG_CONFIG_HOME="$tmp/home/.config" XDG_DATA_HOME="$tmp/home/.local/share" XDG_CACHE_HOME="$tmp/home/.cache" \
-    WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman \
-    timeout 45 dbus-run-session -- sway -c "$tmp/sway.conf" >"$tmp/sway.log" 2>&1 || true
-  pkill -f -- "--inside $tmp" || true
-  [ -s "$tmp/demo.mkv" ] && [ -f "$tmp/captions" ] || { cat "$tmp/log"; tail -n 20 "$tmp/sway.log"; exit 1; }
+  HEADLESS_TIMEOUT=45 "$root/tests/headless.sh" "$root/docs/demo.sh" --inside "$tmp"
   # Captions: "from to text", in seconds since the recording started.
   filter=""
   while read -r from to text; do
@@ -29,7 +18,7 @@ CONF
   ffmpeg -v error -y -i "$tmp/demo.mkv" \
     -vf "${filter}fps=8,split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" \
     "$out"
-  cat "$tmp/log"; ls -lh "$out"; exit
+  ls -lh "$out"; exit
 fi
 
 tmp=$2; mkdir "$tmp/bin" "$tmp/profile" "$tmp/www"
@@ -71,17 +60,15 @@ user_pref("browser.urlbar.trending.featureGate", false);
 user_pref("browser.search.suggest.enabled", false);
 user_pref("intl.accept_languages", "en");
 JS
-export PATH="$tmp/bin:$PATH" MOZ_ENABLE_WAYLAND=1
+export PATH="$tmp/bin:$PATH"
 python3 -I -m http.server 8766 --bind 127.0.0.1 -d "$tmp/www" >/dev/null 2>&1 & server=$!
-trap 'kill $server $browser $recorder $keyboard 2>/dev/null || true' EXIT
+trap 'kill $server $browser $recorder 2>/dev/null || true' EXIT
 busctl --user set-property org.a11y.Bus /org/a11y/bus org.a11y.Status IsEnabled b true
 firefox --new-instance --profile "$tmp/profile" http://localhost:8766/ >/dev/null 2>&1 & browser=$!
 for _ in $(seq 40); do
   swaymsg -r -t get_tree | jq -e 'any(recurse(.nodes[]?); (.name//"")|startswith("Example Shop"))' >/dev/null && break
   sleep 0.5
 done
-# Without a permanent keyboard, the first simulated keys get lost.
-wtype -s 60000 -k Shift_L & keyboard=$!
 key() { wtype -s 200 "$@"; }
 sleep 3
 wf-recorder -y -D -c libx264 -x yuv420p -p crf=12 -f "$tmp/demo.mkv" >/dev/null 2>&1 & recorder=$!

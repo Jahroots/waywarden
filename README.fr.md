@@ -167,7 +167,7 @@ Si le lanceur ne trouve pas `waywarden`, `~/.local/bin` manque sans doute au `PA
 
 ```sh
 cargo test          # tests automatiques, sans navigateur ni coffre
-tests/e2e.sh        # vrais navigateurs sous Sway, rbw simulé ; ne touche ni au clavier ni à la souris
+tests/headless.sh tests/e2e.sh firefox zen brave chromium   # vrais navigateurs dans un Sway isolé et sans écran
 docs/demo.sh        # régénère la démo dans un Sway sans écran, isolé de ta session
 ```
 

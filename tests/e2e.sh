@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Real browsers, menu and wtype on Sway. Only rbw is simulated, with a made-up login.
-# Usage: tests/e2e.sh [firefox zen brave chromium chrome-flatpak]. Hands off the keyboard and mouse while it runs.
+# Usage: tests/e2e.sh [firefox zen brave chromium chrome-flatpak]. 
+# In a session of its own, without disturbing yours: tests/headless.sh tests/e2e.sh firefox zen brave chromium
+# Run directly, it takes over the focus: hands off the keyboard and mouse.
 # Enables accessibility for the duration of the test, then restores it.
 set -u
 bin=$(cd "$(dirname "$0")/.." && pwd)/target/debug/waywarden

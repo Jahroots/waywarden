@@ -221,6 +221,23 @@ fn wtype(args: &[&str], input: &str) -> Result<(), String> {
     ok.then_some(()).ok_or("wtype could not type the text".into())
 }
 
+/// wtype numbers its keys in order of appearance, one per distinct character, and Chromium also reads
+/// those numbers as physical keys: symbols landing on 1 (Escape) or 14 (Backspace) are lost or erase
+/// the previous character. With Shift_L on 1, twelve characters per run stay on harmless keys.
+fn chunks(text: &str) -> Vec<String> {
+    let mut chunks = vec![String::new()];
+    let mut distinct = std::collections::HashSet::new();
+    for c in text.chars() {
+        if distinct.len() == 12 && !distinct.contains(&c) {
+            chunks.push(String::new());
+            distinct.clear();
+        }
+        distinct.insert(c);
+        chunks.last_mut().expect("never empty").push(c);
+    }
+    chunks
+}
+
 /// Where the user asked for the login to be typed.
 struct Target {
     win: Window,
@@ -263,6 +280,26 @@ impl Target {
         // Let the menu close and hand the keyboard back to the window.
         sleep(Duration::from_millis(150));
         self.check()?;
-        wtype(&["-d", "5", "-"], text)
+        for (i, chunk) in chunks(text).iter().enumerate() {
+            if i > 0 {
+                self.check()?;
+            }
+            // Shift_L takes up the first keycode, which is Escape on a real keyboard.
+            wtype(&["-k", "Shift_L", "-d", "5", "-"], chunk)?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn chunks_have_at_most_twelve_distinct_characters() {
+        assert_eq!(chunks("aabbccddeeffgghhiijjkkll"), ["aabbccddeeffgghhiijjkkll"]);
+        assert_eq!(chunks("abcdefghijklma"), ["abcdefghijkl", "ma"]);
+        let text = "Made-up-é€@#{}\\1 !\"$%&()*+,./:;<=>?[]^_`|~";
+        assert_eq!(chunks(text).concat(), text);
     }
 }

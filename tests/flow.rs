@@ -61,14 +61,14 @@ esac"#,
 fn app_gets_user_tab_password_without_enter() {
     let (ok, log) = Env::new("app", "obsidian", "p@ss é", "0 0\n").run();
     assert!(ok);
-    assert_eq!(log, "-d 5 - <alice>\n-k Tab <>\n-d 5 - <p@ss é>\n");
+    assert_eq!(log, "-k Shift_L -d 5 - <alice>\n-k Tab <>\n-k Shift_L -d 5 - <p@ss é>\n");
 }
 
 #[test]
 fn totp() {
     let (ok, log) = Env::new("totp", "obsidian", "secret", "0 12\n").run();
     assert!(ok);
-    assert_eq!(log, "-d 5 - <123456>\n");
+    assert_eq!(log, "-k Shift_L -d 5 - <123456>\n");
 }
 
 #[test]
@@ -76,15 +76,15 @@ fn single_fields() {
     for (name, pick, typed) in [("user", "0 10\n", "alice"), ("password", "0 11\n", "secret")] {
         let (ok, log) = Env::new(name, "obsidian", "secret", pick).run();
         assert!(ok);
-        assert_eq!(log, format!("-d 5 - <{typed}>\n"));
+        assert_eq!(log, format!("-k Shift_L -d 5 - <{typed}>\n"));
     }
 }
 
 #[test]
 fn terminal_only_types_password() {
     for (name, pick, expected) in [
-        ("term_enter", "0 0\n", (true, "-d 5 - <secret>\n")),
-        ("term_password", "0 11\n", (true, "-d 5 - <secret>\n")),
+        ("term_enter", "0 0\n", (true, "-k Shift_L -d 5 - <secret>\n")),
+        ("term_password", "0 11\n", (true, "-k Shift_L -d 5 - <secret>\n")),
         ("term_user", "0 10\n", (false, "")),
         ("term_totp", "0 12\n", (false, "")),
     ] {
@@ -112,7 +112,7 @@ fn focus_change_types_nothing() {
 fn focus_change_after_user_keeps_password() {
     let env = Env::new("focus2", "obsidian", "secret", "0 0\n");
     env.script("wtype", r#"echo "$* <$(cat)>" >>$D/log; echo 8 >$D/focus"#);
-    assert_eq!(env.run(), (false, "-d 5 - <alice>\n".to_string()));
+    assert_eq!(env.run(), (false, "-k Shift_L -d 5 - <alice>\n".to_string()));
 }
 
 #[test]
@@ -130,7 +130,7 @@ fn hyprland_and_niri() {
         env.1 = var;
         env.script("swaymsg", "exit 1");
         env.script(program, &format!("echo '{json}'"));
-        assert_eq!(env.run(), (true, "-d 5 - <secret>\n".to_string()), "{program}");
+        assert_eq!(env.run(), (true, "-k Shift_L -d 5 - <secret>\n".to_string()), "{program}");
     }
 }
 
@@ -151,7 +151,7 @@ fn waits_for_the_launcher_to_close() {
 [ $(wc -l <$D/calls) -le 2 ] && id=1 app=lookapp || id=7 app=obsidian
 echo "{\"id\":$id,\"pid\":1,\"focused\":true,\"app_id\":\"$app\"}""#,
     );
-    assert_eq!(env.run(), (true, "-d 5 - <secret>\n".to_string()));
+    assert_eq!(env.run(), (true, "-k Shift_L -d 5 - <secret>\n".to_string()));
 }
 
 #[test]
@@ -162,8 +162,8 @@ fn never_targets_a_launcher() {
 #[test]
 fn rofi_menu() {
     for (name, pick, expected) in [
-        ("rofi_enter", "0 0\n", "-d 5 - <alice>\n-k Tab <>\n-d 5 - <secret>\n"),
-        ("rofi_password", "0 11\n", "-d 5 - <secret>\n"),
+        ("rofi_enter", "0 0\n", "-k Shift_L -d 5 - <alice>\n-k Tab <>\n-k Shift_L -d 5 - <secret>\n"),
+        ("rofi_password", "0 11\n", "-k Shift_L -d 5 - <secret>\n"),
         ("rofi_cancel", " 1\n", ""),
     ] {
         let mut env = Env::new(name, "obsidian", "secret", pick);
