@@ -5,12 +5,12 @@ use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf, process::Command};
 struct Env(PathBuf);
 
 impl Env {
-    /// `picks` : réponses successives du faux fuzzel.
-    fn new(name: &str, app: &str, password: &str, picks: &str) -> Self {
+    /// `pick` : indice et code de sortie du faux fuzzel (0 Entrée, 10 à 12 raccourcis, 1 annulation).
+    fn new(name: &str, app: &str, password: &str, pick: &str) -> Self {
         let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("bin")).unwrap();
-        fs::write(dir.join("picks"), picks).unwrap();
+        fs::write(dir.join("pick"), pick).unwrap();
         fs::write(dir.join("focus"), "7").unwrap();
         fs::write(dir.join("log"), "").unwrap();
         let secret = serde_json::json!({"data": {"username": "alice", "password": password, "totp": "x", "uris": []}});
@@ -25,7 +25,7 @@ get) cat $D/secret ;;
 code) echo 123456 ;;
 esac"#,
         );
-        env.script("fuzzel", "cat >>$D/menus; echo >>$D/menus; head -n1 $D/picks; sed -i 1d $D/picks");
+        env.script("fuzzel", "cat >/dev/null; read -r i code <$D/pick; echo $i; exit $code");
         env.script("wtype", r#"echo "$* <$(cat)>" >>$D/log"#);
         env.script("notify-send", "true");
         env
@@ -53,49 +53,63 @@ esac"#,
 
 #[test]
 fn app_gets_user_tab_password_without_enter() {
-    let (ok, log) = Env::new("app", "obsidian", "p@ss é", "0\n0\n").run();
+    let (ok, log) = Env::new("app", "obsidian", "p@ss é", "0 0\n").run();
     assert!(ok);
     assert_eq!(log, "-d 5 - <alice>\n-k Tab <>\n-d 5 - <p@ss é>\n");
 }
 
 #[test]
 fn totp() {
-    let (ok, log) = Env::new("totp", "obsidian", "secret", "0\n3\n").run();
+    let (ok, log) = Env::new("totp", "obsidian", "secret", "0 12\n").run();
     assert!(ok);
     assert_eq!(log, "-d 5 - <123456>\n");
 }
 
 #[test]
-fn terminal_only_offers_password() {
-    let env = Env::new("terminal", "foot", "secret", "0\n0\n");
-    let (ok, log) = env.run();
-    assert!(ok);
-    assert_eq!(log, "-d 5 - <secret>\n");
-    assert_eq!(fs::read_to_string(env.0.join("menus")).unwrap(), "Démo — alice\nMot de passe\n");
+fn single_fields() {
+    for (name, pick, typed) in [("user", "0 10\n", "alice"), ("password", "0 11\n", "secret")] {
+        let (ok, log) = Env::new(name, "obsidian", "secret", pick).run();
+        assert!(ok);
+        assert_eq!(log, format!("-d 5 - <{typed}>\n"));
+    }
+}
+
+#[test]
+fn terminal_only_types_password() {
+    for (name, pick, expected) in [
+        ("term_enter", "0 0\n", (true, "-d 5 - <secret>\n")),
+        ("term_password", "0 11\n", (true, "-d 5 - <secret>\n")),
+        ("term_user", "0 10\n", (false, "")),
+        ("term_totp", "0 12\n", (false, "")),
+    ] {
+        let (ok, log) = Env::new(name, "foot", "secret", pick).run();
+        assert_eq!((ok, log.as_str()), expected, "{name}");
+    }
 }
 
 #[test]
 fn cancel_types_nothing() {
-    for (name, picks) in [("cancel1", ""), ("cancel2", "0\n"), ("cancel3", "-1\n")] {
-        assert_eq!(Env::new(name, "obsidian", "secret", picks).run(), (true, String::new()));
+    // Annulation, sortie vide, indice invalide, indice hors liste.
+    for (name, pick) in [("c1", "0 1\n"), ("c2", "\n"), ("c3", "-1 0\n"), ("c4", "9 0\n")] {
+        assert_eq!(Env::new(name, "obsidian", "secret", pick).run(), (true, String::new()), "{name}");
     }
 }
 
 #[test]
 fn focus_change_types_nothing() {
-    let env = Env::new("focus", "obsidian", "secret", "0\n0\n");
+    let env = Env::new("focus", "obsidian", "secret", "0 0\n");
     env.script("fuzzel", "cat >/dev/null; echo 8 >$D/focus; echo 0");
     assert_eq!(env.run(), (false, String::new()));
 }
 
 #[test]
 fn focus_change_after_user_keeps_password() {
-    let env = Env::new("focus2", "obsidian", "secret", "0\n0\n");
+    let env = Env::new("focus2", "obsidian", "secret", "0 0\n");
     env.script("wtype", r#"echo "$* <$(cat)>" >>$D/log; echo 8 >$D/focus"#);
     assert_eq!(env.run(), (false, "-d 5 - <alice>\n".to_string()));
 }
 
 #[test]
 fn newline_in_password_is_refused() {
-    assert_eq!(Env::new("newline", "foot", "a\nb", "0\n0\n").run(), (false, String::new()));
+    assert_eq!(Env::new("newline", "foot", "a\nb", "0 0\n").run(), (false, String::new()));
 }

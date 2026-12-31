@@ -52,7 +52,7 @@ fill() { # touches envoyées à fuzzel, une par seconde
   : >"$tmp/log"; : >"$tmp/menus"
   swaymsg -q "[con_id=$con] focus"; sleep 0.3
   PATH="$tmp/bin:$PATH" timeout 12 "$bin" 2>"$tmp/err" & local p=$!
-  for k in "$@"; do sleep 1; wtype -k "$k"; done
+  for k in "$@"; do sleep 1; case $k in alt+*) wtype -M alt -k "${k#alt+}" -m alt ;; *) wtype -k "$k" ;; esac; done
   wait $p; code=$?; sleep 0.5
 }
 run() { # nom, url, commande...
@@ -77,10 +77,11 @@ for b in ${@:-firefox zen brave chromium chrome-flatpak}; do
     *) cmd=("$b" --user-data-dir="$d" "${chr[@]}") ;;
   esac
   if run "$b" http://localhost:8765/ "${cmd[@]}"; then
-    fill Return Return
+    fill Return
     check "remplissage" "$(tail -n1 "$tmp/log")" "$(python3 -c 'import sys; print(repr({"u":"alice@example.com","p":sys.argv[1]}))' "$pass")"
     check "domaine reconnu" "$(head -n1 "$tmp/menus")" localhost:8765
     check "formulaire non envoyé" "$(grep -c submit "$tmp/log")" 0
+    [ $b != firefox ] || { fill alt+m; check "Alt+m : mot de passe seul" "$code $(grep -c Fictif "$tmp/log" | sed 's/[1-9].*/oui/')" "0 oui"; }
     swaymsg -q "[con_id=$con] focus"; sleep 0.3; wtype -M ctrl -k l -m ctrl; sleep 0.5; fill
     check "refus dans la barre d'adresse" "$code $(grep -c 'barre du navigateur' "$tmp/err")" "1 1"
     if [ $b = "${PHISH:-firefox}" ]; then
