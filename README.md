@@ -136,3 +136,7 @@ docs/demo.sh        # régénère la démo dans un Sway sans écran, isolé de t
 | `src/window.rs` | fenêtre active et adresse de la page |
 | `src/urls.rs` | correspondance entre l'adresse et le coffre |
 | `src/vault.rs` | accès à `rbw` |
+
+## Licence
+
+[MIT](LICENSE)
