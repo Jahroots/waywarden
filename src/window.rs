@@ -1,11 +1,12 @@
-//! Focused window (Sway, Hyprland, niri) and displayed page (AT-SPI, Linux accessibility).
+//! Focused window (Sway, Hyprland, niri, KDE) and displayed page (AT-SPI, Linux accessibility).
 
+use crate::kde;
 use serde_json::Value;
 use std::{collections::HashMap, collections::VecDeque, process::Command, time::Duration};
 use zbus::{Connection, Message, OwnedObjectPath, Variant, block_on, connection::Builder};
 
 pub struct Window {
-    /// Opaque: a number on Sway and niri, an address on Hyprland.
+    /// Opaque: a number on Sway and niri, an address on Hyprland, a UUID on KDE.
     pub id: String,
     pub pid: u32,
     pub app: String,
@@ -23,6 +24,9 @@ const COMPOSITORS: &[(&str, &[&str], Parser)] = &[
 
 /// `Ok(None)`: no window has focus, for instance while a menu is open.
 pub fn focused() -> Result<Option<Window>, String> {
+    if kde::running() {
+        return Ok(kwin(&kde::active_window()?));
+    }
     for (var, command, parse) in COMPOSITORS {
         // A variable can outlive its session, so move on when the command fails.
         if std::env::var_os(var).is_some()
@@ -33,7 +37,7 @@ pub fn focused() -> Result<Option<Window>, String> {
             return Ok(parse(&json));
         }
     }
-    Err("unsupported compositor: Sway, Hyprland or niri is required".into())
+    Err("unsupported compositor: Sway, Hyprland, niri or KDE Plasma is required".into())
 }
 
 fn window(id: String, node: &Value, app: &Value, title: &Value) -> Option<Window> {
@@ -51,6 +55,10 @@ fn hyprland(w: &Value) -> Option<Window> {
 
 fn niri(w: &Value) -> Option<Window> {
     window(w["id"].as_u64()?.to_string(), w, &w["app_id"], &w["title"])
+}
+
+fn kwin(w: &Value) -> Option<Window> {
+    window(w["id"].as_str()?.to_string(), w, &w["app"], &w["title"])
 }
 
 fn find_focused(node: &Value) -> Option<Window> {
@@ -229,7 +237,7 @@ mod tests {
     }
 
     #[test]
-    fn parses_hyprland_and_niri() {
+    fn parses_hyprland_niri_and_kwin() {
         let w = hyprland(&json!({"address": "0x5f", "pid": 7, "class": "firefox", "title": "T"})).unwrap();
         assert_eq!((w.id.as_str(), w.pid, w.app.as_str(), w.title.as_str()), ("0x5f", 7, "firefox", "T"));
         // Empty desktop, then an XWayland window without a known PID.
@@ -239,5 +247,11 @@ mod tests {
         let w = niri(&json!({"id": 3, "pid": 7, "app_id": "firefox", "title": "T", "is_focused": true})).unwrap();
         assert_eq!((w.id.as_str(), w.pid, w.app.as_str(), w.title.as_str()), ("3", 7, "firefox", "T"));
         assert!(niri(&Value::Null).is_none());
+
+        let w = kwin(&json!({"id": "{5f}", "pid": 7, "app": "firefox", "title": "T"})).unwrap();
+        assert_eq!((w.id.as_str(), w.pid, w.app.as_str(), w.title.as_str()), ("{5f}", 7, "firefox", "T"));
+        // No focused window, then one KWin has no PID for.
+        assert!(kwin(&Value::Null).is_none());
+        assert!(kwin(&json!({"id": "{5f}", "pid": -1})).is_none());
     }
 }

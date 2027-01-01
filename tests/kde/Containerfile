@@ -1,0 +1,10 @@
+# Throwaway KDE Plasma session for tests/kde/run.sh. Nothing is installed on the host.
+FROM docker.io/library/archlinux:base-devel
+RUN printf 'Server = %s\n' 'https://mirror.moson.org/arch/$repo/os/$arch' 'https://mirror.osbeck.com/archlinux/$repo/os/$arch' \
+    'https://geo.mirror.pkgbuild.com/$repo/os/$arch' > /etc/pacman.d/mirrorlist
+RUN pacman -Syu --disable-download-timeout --noconfirm --needed kwin xdg-desktop-portal xdg-desktop-portal-kde plasma-workspace \
+    at-spi2-core chromium firefox python fuzzel rofi ttf-dejavu mesa jq libnotify
+# KWin asks for a real-time priority the container does not grant.
+RUN getcap /usr/bin/kwin_wayland && setcap -r /usr/bin/kwin_wayland
+RUN useradd -m tester
+USER tester

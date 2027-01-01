@@ -2,7 +2,7 @@
 
 *[Français](README.fr.md)*
 
-Fills your Bitwarden logins on Wayland (Sway, Hyprland, niri): in browsers, desktop apps and terminals, with one shortcut and no browser extension.
+Fills your Bitwarden logins on Wayland (Sway, Hyprland, niri, KDE Plasma): in browsers, desktop apps and terminals, with one shortcut and no browser extension.
 
 > Personal project, not affiliated with Bitwarden, Inc.
 
@@ -36,8 +36,9 @@ Fills your Bitwarden logins on Wayland (Sway, Hyprland, niri): in browsers, desk
 | Sway | ✅ tested |
 | Hyprland | 🧪 experimental, not tested in a real session yet |
 | niri | 🧪 experimental, not tested in a real session yet |
+| KDE Plasma 6 (Wayland) | 🧪 experimental, tested in a container only |
 
-GNOME and KDE are not supported.
+GNOME is not supported yet.
 
 | Browser | Reads the address | Needs |
 |---|---|---|
@@ -56,7 +57,7 @@ Other browsers have not been tested. When the address cannot be read, waywarden 
 |---|---|---|
 | [rbw](https://github.com/doy/rbw) | vault access (unofficial Bitwarden client) | 1.15.0 |
 | [fuzzel](https://codeberg.org/dnkl/fuzzel) or [rofi](https://github.com/davatorium/rofi) | menu | 1.15.1 / 2.1.2 |
-| [wtype](https://github.com/atx/wtype) | typing | 0.4 |
+| [wtype](https://github.com/atx/wtype) | typing (not used on KDE) | 0.4 |
 | at-spi2-core | accessibility | 2.62 |
 | libnotify | error messages | 0.8 |
 
@@ -126,6 +127,19 @@ binds {
 }
 ```
 
+**KDE Plasma**
+
+In System Settings → Keyboard → Shortcuts, add an application, choose Waywarden, then set its shortcut. To enable accessibility at login, create `~/.config/autostart/accessibility.desktop`:
+
+```ini
+[Desktop Entry]
+Type=Application
+Name=Enable accessibility
+Exec=busctl --user set-property org.a11y.Bus /org/a11y/bus org.a11y.Status IsEnabled b true
+```
+
+The first time, KDE asks whether waywarden may control the keyboard. It remembers your answer, but shows a notification each time waywarden types.
+
 ### 3. Chromium-based browsers
 
 Add this flag to `~/.config/brave-flags.conf` or `~/.config/chromium-flags.conf`:
@@ -156,6 +170,7 @@ If the launcher does not find `waywarden`, `~/.local/bin` is probably missing fr
 ## Security and limits
 
 - Passwords reach `wtype` through standard input: never as an argument, in the clipboard or on disk.
+- **On KDE**, text goes through the desktop portal instead of `wtype`. The permission is kept in `~/.local/state/waywarden/kde-token`, readable by you only. A program running under your account could still read it, then type without KDE asking. Delete this file to make KDE ask again.
 - **The field is not checked.** waywarden verifies the site and refuses the address bar, but not which field of the page has the cursor. A password can end up in a visible field, or in an iframe.
 - **Accessibility has a cost**: any program in your session can read the pages you have open, and browsers may slow down.
 - **`rbw` is a third-party tool** that receives your master password.
@@ -169,6 +184,7 @@ If the launcher does not find `waywarden`, `~/.local/bin` is probably missing fr
 | "Address not verified" in a supported browser | Enable accessibility, check the launch flag, then restart the browser |
 | "No login for" a site you know | Compare the domain shown with the one saved in Bitwarden |
 | "the cursor is in the browser toolbar" | Click the field to fill, then try again |
+| "KDE keyboard access: refused" | Try again and accept KDE's request |
 | "rbw failed" | Run `rbw unlock` in a terminal |
 
 ## Development
@@ -176,6 +192,7 @@ If the launcher does not find `waywarden`, `~/.local/bin` is probably missing fr
 ```sh
 cargo test          # automated tests, no browser or vault needed
 tests/headless.sh tests/e2e.sh firefox zen brave chromium   # real browsers in an isolated, headless Sway
+tests/kde/run.sh firefox    # same on KDE Plasma, in a podman container (also: chromium)
 docs/demo.sh        # records the demo again in a headless Sway, isolated from your session
 ```
 
@@ -183,6 +200,7 @@ docs/demo.sh        # records the demo again in a headless Sway, isolated from y
 |---|---|
 | `src/main.rs` | flow, menu and typing |
 | `src/window.rs` | focused window and page address |
+| `src/kde.rs` | focused window and typing on KDE |
 | `src/urls.rs` | matching the address against the vault |
 | `src/vault.rs` | `rbw` access |
 

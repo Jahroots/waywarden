@@ -2,7 +2,7 @@
 
 *[English](README.md)*
 
-Remplit tes identifiants Bitwarden sous Wayland (Sway, Hyprland, niri) : dans les navigateurs, les applications et les terminaux, avec un seul raccourci et sans extension de navigateur.
+Remplit tes identifiants Bitwarden sous Wayland (Sway, Hyprland, niri, KDE Plasma) : dans les navigateurs, les applications et les terminaux, avec un seul raccourci et sans extension de navigateur.
 
 > Projet personnel, non affilié à Bitwarden, Inc.
 
@@ -36,8 +36,9 @@ Remplit tes identifiants Bitwarden sous Wayland (Sway, Hyprland, niri) : dans le
 | Sway | ✅ testé |
 | Hyprland | 🧪 expérimental, pas encore testé dans une vraie session |
 | niri | 🧪 expérimental, pas encore testé dans une vraie session |
+| KDE Plasma 6 (Wayland) | 🧪 expérimental, testé seulement dans un conteneur |
 
-GNOME et KDE ne sont pas pris en charge.
+GNOME n'est pas encore pris en charge.
 
 | Navigateur | Lecture de l'adresse | Réglage nécessaire |
 |---|---|---|
@@ -56,7 +57,7 @@ Les autres navigateurs n'ont pas été testés. Si l'adresse est illisible, wayw
 |---|---|---|
 | [rbw](https://github.com/doy/rbw) | accès au coffre (client Bitwarden non officiel) | 1.15.0 |
 | [fuzzel](https://codeberg.org/dnkl/fuzzel) ou [rofi](https://github.com/davatorium/rofi) | menu | 1.15.1 / 2.1.2 |
-| [wtype](https://github.com/atx/wtype) | saisie au clavier | 0.4 |
+| [wtype](https://github.com/atx/wtype) | saisie au clavier (pas utilisé sous KDE) | 0.4 |
 | at-spi2-core | accessibilité | 2.62 |
 | libnotify | messages d'erreur | 0.8 |
 
@@ -126,6 +127,19 @@ binds {
 }
 ```
 
+**KDE Plasma**
+
+Dans Configuration du système → Clavier → Raccourcis, ajoute une application, choisis Waywarden, puis définis son raccourci. Pour activer l'accessibilité à l'ouverture de session, crée `~/.config/autostart/accessibility.desktop` :
+
+```ini
+[Desktop Entry]
+Type=Application
+Name=Enable accessibility
+Exec=busctl --user set-property org.a11y.Bus /org/a11y/bus org.a11y.Status IsEnabled b true
+```
+
+La première fois, KDE demande si waywarden peut contrôler le clavier. Il retient ta réponse, mais affiche une notification à chaque saisie.
+
 ### 3. Navigateurs basés sur Chromium
 
 Ajoute cette option dans `~/.config/brave-flags.conf` ou `~/.config/chromium-flags.conf` :
@@ -156,6 +170,7 @@ Si le lanceur ne trouve pas `waywarden`, `~/.local/bin` manque sans doute au `PA
 ## Sécurité et limites
 
 - Les mots de passe passent à `wtype` par l'entrée standard : jamais en argument, dans le presse-papiers ou sur le disque.
+- **Sous KDE**, le texte passe par le portail du bureau au lieu de `wtype`. L'autorisation est gardée dans `~/.local/state/waywarden/kde-token`, lisible par toi seul. Un programme lancé sous ton compte pourrait quand même la lire, puis taper sans que KDE te demande ton accord. Supprime ce fichier pour que KDE repose la question.
 - **Le champ n'est pas vérifié.** waywarden contrôle le site et refuse la barre d'adresse, mais pas quel champ de la page a le curseur. Un mot de passe peut donc finir dans un champ visible, ou dans une iframe.
 - **L'accessibilité a un coût** : tout programme de ta session peut lire le contenu des pages ouvertes, et les navigateurs peuvent ralentir.
 - **`rbw` est un outil tiers** qui reçoit ton mot de passe maître.
@@ -169,6 +184,7 @@ Si le lanceur ne trouve pas `waywarden`, `~/.local/bin` manque sans doute au `PA
 | « Address not verified » dans un navigateur pris en charge | Active l'accessibilité, vérifie l'option de lancement, puis redémarre le navigateur |
 | « No login for » sur un site connu | Compare le domaine affiché à celui enregistré dans Bitwarden |
 | « the cursor is in the browser toolbar » | Clique dans le champ à remplir, puis relance |
+| « KDE keyboard access: refused » | Recommence et accepte la demande de KDE |
 | « rbw failed » | Lance `rbw unlock` dans un terminal |
 
 ## Développement
@@ -176,6 +192,7 @@ Si le lanceur ne trouve pas `waywarden`, `~/.local/bin` manque sans doute au `PA
 ```sh
 cargo test          # tests automatiques, sans navigateur ni coffre
 tests/headless.sh tests/e2e.sh firefox zen brave chromium   # vrais navigateurs dans un Sway isolé et sans écran
+tests/kde/run.sh firefox    # pareil sous KDE Plasma, dans un conteneur podman (aussi : chromium)
 docs/demo.sh        # régénère la démo dans un Sway sans écran, isolé de ta session
 ```
 
@@ -183,6 +200,7 @@ docs/demo.sh        # régénère la démo dans un Sway sans écran, isolé de t
 |---|---|
 | `src/main.rs` | déroulement, menu et saisie |
 | `src/window.rs` | fenêtre active et adresse de la page |
+| `src/kde.rs` | fenêtre active et saisie sous KDE |
 | `src/urls.rs` | correspondance entre l'adresse et le coffre |
 | `src/vault.rs` | accès à `rbw` |
 

@@ -46,8 +46,10 @@ esac"#,
             .env_remove("HYPRLAND_INSTANCE_SIGNATURE")
             .env_remove("NIRI_SOCKET")
             .env_remove("SWAYSOCK")
+            .env_remove("XDG_CURRENT_DESKTOP")
             .env("WAYWARDEN_MENU", self.2)
-            .env(self.1, "x")
+            // Only XDG_CURRENT_DESKTOP is read, the others just have to exist.
+            .env(self.1, "KDE")
             .env("D", &self.0)
             .env("XDG_RUNTIME_DIR", &self.0)
             .env("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent")
@@ -138,6 +140,14 @@ fn hyprland_and_niri() {
 fn unknown_compositor_is_an_error() {
     let mut env = Env::new("nocompositor", "obsidian", "secret", "0 0\n");
     env.1 = "UNRELATED";
+    assert_eq!(env.run(), (false, String::new()));
+}
+
+#[test]
+fn kde_never_falls_back_to_wtype() {
+    // No session bus here, so KWin cannot answer. tests/kde/run.sh covers the rest.
+    let mut env = Env::new("kde", "obsidian", "secret", "0 0\n");
+    env.1 = "XDG_CURRENT_DESKTOP";
     assert_eq!(env.run(), (false, String::new()));
 }
 

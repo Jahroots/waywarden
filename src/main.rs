@@ -1,5 +1,6 @@
-//! Fills a Bitwarden login into the focused window (Sway, Hyprland, niri).
+//! Fills a Bitwarden login into the focused window (Sway, Hyprland, niri, KDE).
 
+mod kde;
 mod urls;
 mod vault;
 mod window;
@@ -15,12 +16,12 @@ use window::{A11y, Page, Window};
 /// In a terminal, only the password is ever typed.
 const TERMINALS: &[&str] = &[
     "foot", "footclient", "kitty", "Alacritty", "com.mitchellh.ghostty", "org.wezfurlong.wezterm", "org.kde.konsole",
-    "XTerm",
+    "org.kde.yakuake", "XTerm",
 ];
 
 /// Launchers that are real windows and keep focus for a moment after starting waywarden.
-/// Others (rofi, walker, fuzzel...) are layer surfaces, which compositors do not list as windows.
-const LAUNCHERS: &[&str] = &["lookapp"];
+/// Others (rofi, walker, fuzzel...) are layer surfaces, which most compositors do not list as windows.
+const LAUNCHERS: &[&str] = &["lookapp", "org.kde.krunner", "org.kde.plasmashell", "plasmashell"];
 
 enum Action {
     /// Username, Tab, password. Only the password when there is no username.
@@ -56,9 +57,13 @@ fn run() -> Result<(), String> {
     if page.in_toolbar {
         return Err(IN_TOOLBAR.into());
     }
-    let target = Target { win, a11y, page };
+    let mut target = Target { win, a11y, page, kde: None };
 
     let Some((id, secret, action)) = choose(target.page.url.as_deref(), terminal)? else { return Ok(()) };
+    if kde::running() {
+        // Before any check: the first time, KDE opens a dialog that takes the focus.
+        target.kde = Some(kde::Keyboard::open()?);
+    }
     let user = || secret.user.as_deref().ok_or("this login has no username");
     let password = || secret.password.as_deref().ok_or("this login has no password");
     match action {
@@ -72,7 +77,7 @@ fn run() -> Result<(), String> {
             let password = password()?;
             target.type_text(user()?)?;
             target.check()?;
-            wtype(&["-k", "Tab"], "")?;
+            target.tab()?;
             sleep(Duration::from_millis(100));
             target.type_text(password)
         }
@@ -243,9 +248,18 @@ struct Target {
     win: Window,
     a11y: Option<A11y>,
     page: Page,
+    /// Set on KDE, where wtype does not work.
+    kde: Option<kde::Keyboard>,
 }
 
 impl Target {
+    fn tab(&self) -> Result<(), String> {
+        match &self.kde {
+            Some(keyboard) => keyboard.type_text("\t"),
+            None => wtype(&["-k", "Tab"], ""),
+        }
+    }
+
     /// Waits for the original window to regain focus, on the same site, or refuses.
     fn check(&self) -> Result<(), String> {
         let deadline = Instant::now() + Duration::from_millis(1500);
@@ -277,9 +291,12 @@ impl Target {
             return Err("this value contains a control character: refusing to type it".into());
         }
         self.check()?;
-        // Let the menu close and hand the keyboard back to the window.
+        // Let the menu close and hand the keyboard back to the window. KDE's keyboard also needs 50 ms.
         sleep(Duration::from_millis(150));
         self.check()?;
+        if let Some(keyboard) = &self.kde {
+            return keyboard.type_text(text);
+        }
         for (i, chunk) in chunks(text).iter().enumerate() {
             if i > 0 {
                 self.check()?;
