@@ -2,7 +2,7 @@
 
 *[Français](README.fr.md)*
 
-Fills your Bitwarden logins on Wayland (Sway, Hyprland, niri, KDE Plasma): in browsers, desktop apps and terminals, with one shortcut and no browser extension.
+Fills your Bitwarden logins on Wayland (Sway, Hyprland, niri, KDE Plasma, GNOME): in browsers, desktop apps and terminals, with one shortcut and no browser extension.
 
 > Personal project, not affiliated with Bitwarden, Inc.
 
@@ -37,8 +37,7 @@ Fills your Bitwarden logins on Wayland (Sway, Hyprland, niri, KDE Plasma): in br
 | Hyprland | 🧪 experimental, not tested in a real session yet |
 | niri | 🧪 experimental, not tested in a real session yet |
 | KDE Plasma 6 (Wayland) | 🧪 experimental, tested in a container only |
-
-GNOME is not supported yet.
+| GNOME 49 to 51 (Wayland) | 🧪 experimental, 51 tested in a container, 49 and 50 not tested; needs [our extension](#2-add-a-shortcut) |
 
 | Browser | Reads the address | Needs |
 |---|---|---|
@@ -57,7 +56,7 @@ Other browsers have not been tested. When the address cannot be read, waywarden 
 |---|---|---|
 | [rbw](https://github.com/doy/rbw) | vault access (unofficial Bitwarden client) | 1.15.0 |
 | [fuzzel](https://codeberg.org/dnkl/fuzzel) or [rofi](https://github.com/davatorium/rofi) | menu | 1.15.1 / 2.1.2 |
-| [wtype](https://github.com/atx/wtype) | typing (not used on KDE) | 0.4 |
+| [wtype](https://github.com/atx/wtype) | typing (not used on KDE and GNOME) | 0.4 |
 | at-spi2-core | accessibility | 2.62 |
 | libnotify | error messages | 0.8 |
 
@@ -67,7 +66,7 @@ The AUR package installs all of them except the menu. To build from source on Ar
 sudo pacman -S rbw fuzzel wtype at-spi2-core libnotify rustup
 ```
 
-fuzzel is used when installed, rofi otherwise. Set `WAYWARDEN_MENU=rofi` or `WAYWARDEN_MENU=fuzzel` to choose.
+fuzzel is used when installed, rofi otherwise. GNOME needs rofi 2, with X11 support: fuzzel does not work there. Set `WAYWARDEN_MENU=rofi` or `WAYWARDEN_MENU=fuzzel` to choose.
 
 Building needs Rust 1.89 or later. The only direct Rust dependencies are `zbus` and `serde_json`.
 
@@ -140,6 +139,25 @@ Exec=busctl --user set-property org.a11y.Bus /org/a11y/bus org.a11y.Status IsEna
 
 The first time, KDE asks whether waywarden may control the keyboard. It remembers your answer, but shows a notification each time waywarden types.
 
+**GNOME**
+
+GNOME does not tell other programs which window is focused, and simulated keys give wrong characters in some layouts (`$`, `<` and `>` on a French keyboard). waywarden therefore comes with a small GNOME extension. From the source folder:
+
+```sh
+id=waywarden@jahroots.github.io
+mkdir -p ~/.local/share/gnome-shell/extensions
+cp -rT assets/gnome-extension ~/.local/share/gnome-shell/extensions/$id
+```
+
+Log out and in again, then turn it on, along with accessibility:
+
+```sh
+gnome-extensions enable waywarden@jahroots.github.io
+gsettings set org.gnome.desktop.interface toolkit-accessibility true
+```
+
+Then add the shortcut in Settings → Keyboard → View and Customize Shortcuts → Custom Shortcuts, with the command `waywarden`.
+
 ### 3. Chromium-based browsers
 
 Add this flag to `~/.config/brave-flags.conf` or `~/.config/chromium-flags.conf`:
@@ -171,7 +189,8 @@ If the launcher does not find `waywarden`, `~/.local/bin` is probably missing fr
 
 - Passwords reach `wtype` through standard input: never as an argument, in the clipboard or on disk.
 - **On KDE**, text goes through the desktop portal instead of `wtype`. The permission is kept in `~/.local/state/waywarden/kde-token`, readable by you only. A program running under your account could still read it, then type without KDE asking. Delete this file to make KDE ask again.
-- **The field is not checked.** waywarden verifies the site and refuses the address bar, but not which field of the page has the cursor. A password can end up in a visible field, or in an iframe.
+- **On GNOME**, the extension inserts the text, only into the window waywarden names. Other programs in your session can call it too, but GNOME already lets them simulate a keyboard without asking. Apps that do not take text from GNOME, such as older X11 ones, are refused.
+- **The field is not checked**, except on GNOME, where the password is kept back if Tab did not lead to a password field. waywarden verifies the site and refuses the address bar, but not which field of the page has the cursor. A password can end up in a visible field, or in an iframe.
 - **Accessibility has a cost**: any program in your session can read the pages you have open, and browsers may slow down.
 - **`rbw` is a third-party tool** that receives your master password.
 - **Matching is stricter than Bitwarden's**: a login for `accounts.example.com` is not offered on `mail.example.com`, an `https` login is never offered on `http`, and regular expression rules are ignored.
@@ -185,6 +204,7 @@ If the launcher does not find `waywarden`, `~/.local/bin` is probably missing fr
 | "No login for" a site you know | Compare the domain shown with the one saved in Bitwarden |
 | "the cursor is in the browser toolbar" | Click the field to fill, then try again |
 | "KDE keyboard access: refused" | Try again and accept KDE's request |
+| "turn on the Waywarden extension in GNOME" | Install and turn on the extension, then log out and in again |
 | "rbw failed" | Run `rbw unlock` in a terminal |
 
 ## Development
@@ -193,6 +213,7 @@ If the launcher does not find `waywarden`, `~/.local/bin` is probably missing fr
 cargo test          # automated tests, no browser or vault needed
 tests/headless.sh tests/e2e.sh firefox zen brave chromium   # real browsers in an isolated, headless Sway
 tests/kde/run.sh firefox    # same on KDE Plasma, in a podman container (also: chromium)
+tests/gnome/run.sh firefox  # same on GNOME
 docs/demo.sh        # records the demo again in a headless Sway, isolated from your session
 ```
 
@@ -201,6 +222,7 @@ docs/demo.sh        # records the demo again in a headless Sway, isolated from y
 | `src/main.rs` | flow, menu and typing |
 | `src/window.rs` | focused window and page address |
 | `src/kde.rs` | focused window and typing on KDE |
+| `src/gnome.rs`, `assets/gnome-extension` | the same on GNOME |
 | `src/urls.rs` | matching the address against the vault |
 | `src/vault.rs` | `rbw` access |
 

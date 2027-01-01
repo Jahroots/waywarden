@@ -1,5 +1,6 @@
-//! Fills a Bitwarden login into the focused window (Sway, Hyprland, niri, KDE).
+//! Fills a Bitwarden login into the focused window (Sway, Hyprland, niri, KDE, GNOME).
 
+mod gnome;
 mod kde;
 mod urls;
 mod vault;
@@ -16,7 +17,7 @@ use window::{A11y, Page, Window};
 /// In a terminal, only the password is ever typed.
 const TERMINALS: &[&str] = &[
     "foot", "footclient", "kitty", "Alacritty", "com.mitchellh.ghostty", "org.wezfurlong.wezterm", "org.kde.konsole",
-    "org.kde.yakuake", "XTerm",
+    "org.kde.yakuake", "org.gnome.Ptyxis", "org.gnome.Console", "org.gnome.Terminal", "gnome-terminal-server", "XTerm",
 ];
 
 /// Launchers that are real windows and keep focus for a moment after starting waywarden.
@@ -79,7 +80,7 @@ fn run() -> Result<(), String> {
             target.check()?;
             target.tab()?;
             sleep(Duration::from_millis(100));
-            target.type_text(password)
+            target.type_into(password, true)
         }
         Action::Both | Action::Password => target.type_text(password()?),
     }
@@ -143,8 +144,10 @@ fn menu(message: &str, items: &[String], terminal: bool) -> Result<Option<(usize
     let out = match choice.as_str() {
         "fuzzel" => fuzzel(&message, &input),
         "rofi" => rofi(&message, &input),
-        "" if installed("fuzzel") => fuzzel(&message, &input),
+        // fuzzel cannot show itself on GNOME.
+        "" if installed("fuzzel") && !gnome::running() => fuzzel(&message, &input),
         "" if installed("rofi") => rofi(&message, &input),
+        "" if gnome::running() => Err("install rofi".into()),
         "" => Err("install fuzzel or rofi".into()),
         _ => Err("WAYWARDEN_MENU must be fuzzel or rofi".into()),
     }?;
@@ -187,7 +190,7 @@ fn fuzzel(message: &str, input: &str) -> Result<Output, String> {
 fn rofi(message: &str, input: &str) -> Result<Output, String> {
     // rofi reads the message as Pango markup.
     let message = message.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
-    let args = [
+    let mut args = vec![
         "-dmenu",
         "-i",
         "-no-custom",
@@ -204,6 +207,10 @@ fn rofi(message: &str, input: &str) -> Result<Output, String> {
         "-mesg",
         &message,
     ];
+    if gnome::running() {
+        // GNOME only gives the keyboard to normal windows.
+        args.extend(["-x11", "-normal-window"]);
+    }
     pipe("rofi", &args, input)
 }
 
@@ -254,6 +261,11 @@ struct Target {
 
 impl Target {
     fn tab(&self) -> Result<(), String> {
+        if gnome::running() {
+            // The app takes inserted text and keys by different ways: let the text arrive first.
+            sleep(Duration::from_millis(100));
+            return gnome::tab(&self.win.id);
+        }
         match &self.kde {
             Some(keyboard) => keyboard.type_text("\t"),
             None => wtype(&["-k", "Tab"], ""),
@@ -286,6 +298,11 @@ impl Target {
     }
 
     fn type_text(&self, text: &str) -> Result<(), String> {
+        self.type_into(text, false)
+    }
+
+    /// `only_password`: refuses other fields, where the desktop tells them apart (GNOME).
+    fn type_into(&self, text: &str, only_password: bool) -> Result<(), String> {
         // A newline would submit the form or run the command.
         if text.contains(char::is_control) {
             return Err("this value contains a control character: refusing to type it".into());
@@ -294,6 +311,9 @@ impl Target {
         // Let the menu close and hand the keyboard back to the window. KDE's keyboard also needs 50 ms.
         sleep(Duration::from_millis(150));
         self.check()?;
+        if gnome::running() {
+            return gnome::insert(&self.win.id, text, only_password);
+        }
         if let Some(keyboard) = &self.kde {
             return keyboard.type_text(text);
         }

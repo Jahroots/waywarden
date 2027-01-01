@@ -1,0 +1,10 @@
+# Throwaway GNOME session for tests/gnome/run.sh. Nothing is installed on the host.
+FROM docker.io/library/archlinux:base-devel
+RUN printf 'Server = %s\n' 'https://mirror.moson.org/arch/$repo/os/$arch' 'https://mirror.osbeck.com/archlinux/$repo/os/$arch' \
+    'https://geo.mirror.pkgbuild.com/$repo/os/$arch' > /etc/pacman.d/mirrorlist
+RUN pacman -Syu --disable-download-timeout --noconfirm --needed gnome-shell mutter xdg-desktop-portal xdg-desktop-portal-gnome \
+    at-spi2-core chromium firefox python python-gobject zenity rofi vte4 xorg-xwayland ttf-dejavu mesa jq libnotify pipewire wireplumber
+# GNOME Shell may ask for a priority the container does not grant.
+RUN if getcap /usr/bin/gnome-shell | grep -q .; then setcap -r /usr/bin/gnome-shell; fi
+RUN useradd -m tester
+USER tester

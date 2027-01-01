@@ -1,0 +1,7 @@
+{
+  "uuid": "waywarden@jahroots.github.io",
+  "name": "Waywarden",
+  "description": "Lets waywarden know which window is focused and fill in its fields.",
+  "url": "https://github.com/Jahroots/waywarden",
+  "shell-version": ["49", "50", "51"]
+}

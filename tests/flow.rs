@@ -2,8 +2,8 @@
 
 use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf, process::Command};
 
-/// Test directory, variable of the simulated compositor and forced menu.
-struct Env(PathBuf, &'static str, &'static str);
+/// Test directory, variable of the simulated compositor, forced menu and desktop name.
+struct Env(PathBuf, &'static str, &'static str, &'static str);
 
 impl Env {
     /// `pick`: index and exit code of the fake menu (0 Enter, 10 to 12 shortcuts, 1 cancel).
@@ -16,7 +16,7 @@ impl Env {
         fs::write(dir.join("log"), "").unwrap();
         let secret = serde_json::json!({"data": {"username": "alice", "password": password, "totp": "x", "uris": []}});
         fs::write(dir.join("secret"), secret.to_string()).unwrap();
-        let env = Self(dir, "SWAYSOCK", "");
+        let env = Self(dir, "SWAYSOCK", "", "");
         env.script("swaymsg", &format!(r#"echo "{{\"id\":$(cat $D/focus),\"pid\":1,\"focused\":true,\"app_id\":\"{app}\"}}""#));
         env.script(
             "rbw",
@@ -46,10 +46,9 @@ esac"#,
             .env_remove("HYPRLAND_INSTANCE_SIGNATURE")
             .env_remove("NIRI_SOCKET")
             .env_remove("SWAYSOCK")
-            .env_remove("XDG_CURRENT_DESKTOP")
+            .env("XDG_CURRENT_DESKTOP", self.3)
             .env("WAYWARDEN_MENU", self.2)
-            // Only XDG_CURRENT_DESKTOP is read, the others just have to exist.
-            .env(self.1, "KDE")
+            .env(self.1, "x")
             .env("D", &self.0)
             .env("XDG_RUNTIME_DIR", &self.0)
             .env("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent")
@@ -144,11 +143,13 @@ fn unknown_compositor_is_an_error() {
 }
 
 #[test]
-fn kde_never_falls_back_to_wtype() {
-    // No session bus here, so KWin cannot answer. tests/kde/run.sh covers the rest.
-    let mut env = Env::new("kde", "obsidian", "secret", "0 0\n");
-    env.1 = "XDG_CURRENT_DESKTOP";
-    assert_eq!(env.run(), (false, String::new()));
+fn kde_and_gnome_never_fall_back_to_wtype() {
+    // No session bus here, so the desktop cannot answer. tests/kde and tests/gnome cover the rest.
+    for desktop in ["KDE", "ubuntu:GNOME"] {
+        let mut env = Env::new(desktop.trim_start_matches("ubuntu:"), "obsidian", "secret", "0 0\n");
+        env.3 = desktop;
+        assert_eq!(env.run(), (false, String::new()), "{desktop}");
+    }
 }
 
 #[test]
