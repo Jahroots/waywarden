@@ -46,7 +46,7 @@ Remplit tes identifiants Bitwarden sous Wayland (Sway, Hyprland, niri, KDE Plasm
 | Brave | ✅ | accessibilité et option de lancement |
 | Chromium | ✅ | accessibilité et option de lancement |
 | Chrome (Flatpak) | ✅ | accessibilité et option de lancement |
-| Sanderling | ❌ recherche manuelle | n'expose rien à l'accessibilité |
+| Sanderling 0.1.0-preview.29 ou plus récent | ✅ | accessibilité |
 
 Les autres navigateurs n'ont pas été testés. Si l'adresse est illisible, waywarden passe en recherche manuelle.
 
@@ -242,7 +242,7 @@ macOS demande l'autorisation Accessibilité : active waywarden dans Réglages Sy
 
 ```sh
 cargo test          # tests automatiques, sans navigateur ni coffre
-tests/headless.sh tests/e2e.sh firefox zen brave chromium   # vrais navigateurs dans un Sway isolé et sans écran
+tests/headless.sh tests/e2e.sh firefox zen brave chromium sanderling   # vrais navigateurs dans un Sway isolé et sans écran
 tests/kde/run.sh firefox    # pareil sous KDE Plasma, dans un conteneur podman (aussi : chromium)
 tests/gnome/run.sh firefox  # pareil sous GNOME
 tests/macos.sh      # sur un Mac : waywarden avec un faux coffre et une page de connexion locale

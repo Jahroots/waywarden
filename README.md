@@ -46,7 +46,7 @@ Fills your Bitwarden logins on Wayland (Sway, Hyprland, niri, KDE Plasma, GNOME)
 | Brave | ✅ | accessibility and a launch flag |
 | Chromium | ✅ | accessibility and a launch flag |
 | Chrome (Flatpak) | ✅ | accessibility and a launch flag |
-| Sanderling | ❌ search by hand | exposes nothing to accessibility |
+| Sanderling 0.1.0-preview.29 or later | ✅ | accessibility |
 
 Other browsers have not been tested. When the address cannot be read, waywarden falls back to searching by hand.
 
@@ -242,7 +242,7 @@ macOS asks for the Accessibility permission: turn on waywarden in System Setting
 
 ```sh
 cargo test          # automated tests, no browser or vault needed
-tests/headless.sh tests/e2e.sh firefox zen brave chromium   # real browsers in an isolated, headless Sway
+tests/headless.sh tests/e2e.sh firefox zen brave chromium sanderling   # real browsers in an isolated, headless Sway
 tests/kde/run.sh firefox    # same on KDE Plasma, in a podman container (also: chromium)
 tests/gnome/run.sh firefox  # same on GNOME
 tests/macos.sh      # on a Mac: waywarden with a made-up vault and a local login page

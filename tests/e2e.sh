@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Real browsers, menu and wtype on Sway. Only rbw is simulated, with a made-up login.
-# Usage: tests/e2e.sh [firefox zen brave chromium chrome-flatpak]. 
-# In a session of its own, without disturbing yours: tests/headless.sh tests/e2e.sh firefox zen brave chromium
+# Usage: tests/e2e.sh [firefox zen brave chromium sanderling chrome-flatpak].
+# In a session of its own, without disturbing yours: tests/headless.sh tests/e2e.sh firefox zen brave chromium sanderling
+# PHISH=sanderling: runs the checks of other hosts and of Alt+m in that browser instead of Firefox.
 # Run directly, it takes over the focus: hands off the keyboard and mouse.
 # Enables accessibility for the duration of the test, then restores it.
 set -u
@@ -70,11 +71,12 @@ run() { # name, url, command...
   swaymsg -q "[con_id=$con] focus"; sleep 2; echo "[$name]"
 }
 chr=(--no-first-run --no-default-browser-check --password-store=basic --force-renderer-accessibility)
-for b in ${@:-firefox zen brave chromium chrome-flatpak}; do
+for b in ${@:-firefox zen brave chromium sanderling chrome-flatpak}; do
   d="$tmp/$b"; mkdir "$d"
   case $b in
     firefox) cmd=(firefox --new-instance --profile "$d") ;;
     zen) cmd=(zen-browser --new-instance --profile "$d") ;;
+    sanderling) cmd=(env XDG_CONFIG_HOME="$d" XDG_DATA_HOME="$d" XDG_CACHE_HOME="$d" XDG_STATE_HOME="$d" sanderling) ;;
     chrome-flatpak) cmd=(flatpak run com.google.Chrome --user-data-dir=/tmp/probe "${chr[@]}") ;;
     *) cmd=("$b" --user-data-dir="$d" "${chr[@]}") ;;
   esac
@@ -83,7 +85,7 @@ for b in ${@:-firefox zen brave chromium chrome-flatpak}; do
     check "fills the form" "$(tail -n1 "$tmp/log")" "$(python3 -c 'import sys; print(repr({"u":"alice@example.com","p":sys.argv[1]}))' "$pass")"
     check "recognises the domain" "$(head -n1 "$tmp/menus")" localhost:8765
     check "does not submit" "$(grep -c submit "$tmp/log")" 0
-    [ $b != firefox ] || { fill alt+m; check "Alt+m: password only" "$code $(grep -c Made-up "$tmp/log" | sed 's/[1-9].*/yes/')" "0 yes"; }
+    [ $b != "${PHISH:-firefox}" ] || { fill alt+m; check "Alt+m: password only" "$code $(grep -c Made-up "$tmp/log" | sed 's/[1-9].*/yes/')" "0 yes"; }
     swaymsg -q "[con_id=$con] focus"; sleep 0.3; wtype -M ctrl -k l -m ctrl; sleep 0.5; fill
     check "refuses the address bar" "$code $(grep -c 'browser toolbar' "$tmp/err")" "1 1"
     if [ $b = "${PHISH:-firefox}" ]; then
