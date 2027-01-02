@@ -52,7 +52,7 @@ Les autres navigateurs n'ont pas été testés. Si l'adresse est illisible, wayw
 
 | macOS | État |
 |---|---|
-| Sonoma 14 (Intel), avec Safari, Chrome et Firefox | 🧪 expérimental : testé avec un faux coffre, pas encore avec un vrai. Voir [macOS](#macos) |
+| Sonoma 14 (Intel), avec Safari, Chrome et Firefox | 🧪 expérimental : testé sur un seul Mac. Voir [macOS](#macos) |
 
 ## Dépendances
 

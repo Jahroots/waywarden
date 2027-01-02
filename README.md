@@ -52,7 +52,7 @@ Other browsers have not been tested. When the address cannot be read, waywarden 
 
 | macOS | Status |
 |---|---|
-| Sonoma 14 (Intel), with Safari, Chrome and Firefox | 🧪 experimental: tested with a made-up vault, not with a real one yet. See [macOS](#macos) |
+| Sonoma 14 (Intel), with Safari, Chrome and Firefox | 🧪 experimental: tested on one Mac only. See [macOS](#macos) |
 
 ## Requirements
 
