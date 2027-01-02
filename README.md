@@ -193,7 +193,7 @@ If the launcher does not find `waywarden`, `~/.local/bin` is probably missing fr
 
 Experimental, and for web pages only: desktop apps and terminals are refused. The sections above are about Linux. On macOS, waywarden has its own menu and needs neither fuzzel nor wtype.
 
-With [Homebrew](https://brew.sh), which builds waywarden and installs `rbw` and `pinentry-mac` with it:
+On Apple silicon with macOS 15 or later, with [Homebrew](https://brew.sh), which builds waywarden and installs `rbw` and `pinentry-mac` with it:
 
 ```sh
 brew install jahroots/tap/waywarden
@@ -204,7 +204,7 @@ rbw login
 waywarden start
 ```
 
-To build it yourself, run `brew install rbw pinentry-mac`, then `cargo install --locked --path .` from the source folder (Rust 1.89 or later).
+On an Intel Mac or an older macOS, replace the first command: install Rust 1.89 or later with [rustup](https://rustup.rs), run `brew install rbw pinentry-mac`, then `cargo install --locked --path .` from the source folder.
 
 macOS asks for the Accessibility permission: turn on waywarden in System Settings → Privacy & Security → Accessibility. Then click a field in a web page and press **Control+Option+P**. In the menu, Option replaces Alt: Option+i, Option+m and Option+c.
 
