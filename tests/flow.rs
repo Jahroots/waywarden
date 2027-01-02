@@ -1,4 +1,5 @@
 //! Full runs with fake compositor, rbw, menu and wtype commands. Made-up credentials.
+#![cfg(target_os = "linux")]
 
 use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf, process::Command};
 

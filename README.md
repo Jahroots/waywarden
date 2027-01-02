@@ -2,7 +2,7 @@
 
 *[Français](README.fr.md)*
 
-Fills your Bitwarden logins on Wayland (Sway, Hyprland, niri, KDE Plasma, GNOME): in browsers, desktop apps and terminals, with one shortcut and no browser extension.
+Fills your Bitwarden logins on Wayland (Sway, Hyprland, niri, KDE Plasma, GNOME): in browsers, desktop apps and terminals, with one shortcut and no browser extension. On [macOS](#macos), in browsers only.
 
 > Personal project, not affiliated with Bitwarden, Inc.
 
@@ -50,6 +50,10 @@ Fills your Bitwarden logins on Wayland (Sway, Hyprland, niri, KDE Plasma, GNOME)
 
 Other browsers have not been tested. When the address cannot be read, waywarden falls back to searching by hand.
 
+| macOS | Status |
+|---|---|
+| Sonoma 14 (Intel), with Safari, Chrome and Firefox | 🧪 experimental: tested with a made-up vault, not with a real one yet. See [macOS](#macos) |
+
 ## Requirements
 
 | Program | Used for | Tested version |
@@ -68,7 +72,7 @@ sudo pacman -S rbw fuzzel wtype at-spi2-core libnotify rustup
 
 fuzzel is used when installed, rofi otherwise. GNOME needs rofi 2, with X11 support: fuzzel does not work there. Set `WAYWARDEN_MENU=rofi` or `WAYWARDEN_MENU=fuzzel` to choose.
 
-Building needs Rust 1.89 or later. The only direct Rust dependencies are `zbus` and `serde_json`.
+Building needs Rust 1.89 or later. The only direct Rust dependencies are `serde_json` and, on Linux, `zbus`.
 
 ## Installation
 
@@ -185,12 +189,37 @@ The `.desktop` file makes waywarden show up as an app in launchers such as rofi,
 
 If the launcher does not find `waywarden`, `~/.local/bin` is probably missing from your session's `PATH`: put the full path in the file's `Exec` line.
 
+## macOS
+
+Experimental, and for web pages only: desktop apps and terminals are refused. The sections above are about Linux. On macOS, waywarden has its own menu and needs neither fuzzel nor wtype.
+
+You need [Homebrew](https://brew.sh) and Rust 1.89 or later. From the source folder:
+
+```sh
+brew install rbw pinentry-mac
+rbw config set pinentry pinentry-mac   # asks for the master password in a window
+rbw config set email you@example.com
+rbw register   # only if the Bitwarden server asks for it
+rbw login
+cargo install --locked --path .
+waywarden start
+```
+
+macOS asks for the Accessibility permission: turn on waywarden in System Settings → Privacy & Security → Accessibility. Then click a field in a web page and press **Control+Option+P**. In the menu, Option replaces Alt: Option+i, Option+m and Option+c.
+
+`waywarden start` also starts it each time you log in. `waywarden stop` undoes this. Run `start` again after an update or a change to your `PATH`.
+
+- **After an update**, macOS can refuse waywarden although it still looks allowed, because the program is not signed by an Apple developer account. Remove waywarden from the Accessibility list, then run `waywarden start` again.
+- **The permission is broad**: it lets waywarden read windows and type in all your apps. waywarden only uses it when you press the shortcut.
+- **Passwords only go into password fields**, as the browser describes them. When a page shows the password in clear, hide it first.
+- **The address is that of the frame with the cursor**, not of the whole page when they differ.
+
 ## Security and limits
 
 - Passwords reach `wtype` through standard input: never as an argument, in the clipboard or on disk.
 - **On KDE**, text goes through the desktop portal instead of `wtype`. The permission is kept in `~/.local/state/waywarden/kde-token`, readable by you only. A program running under your account could still read it, then type without KDE asking. Delete this file to make KDE ask again.
 - **On GNOME**, the extension inserts the text, only into the window waywarden names. Other programs in your session can call it too, but GNOME already lets them simulate a keyboard without asking. Apps that do not take text from GNOME, such as older X11 ones, are refused.
-- **The field is not checked**, except on GNOME, where the password is kept back if Tab did not lead to a password field. waywarden verifies the site and refuses the address bar, but not which field of the page has the cursor. A password can end up in a visible field, or in an iframe.
+- **The field is not checked**, except on macOS, and on GNOME, where the password is kept back if Tab did not lead to a password field. waywarden verifies the site and refuses the address bar, but not which field of the page has the cursor. A password can end up in a visible field, or in an iframe.
 - **Accessibility has a cost**: any program in your session can read the pages you have open, and browsers may slow down.
 - **`rbw` is a third-party tool** that receives your master password.
 - **Matching is stricter than Bitwarden's**: a login for `accounts.example.com` is not offered on `mail.example.com`, an `https` login is never offered on `http`, and regular expression rules are ignored.
@@ -205,6 +234,8 @@ If the launcher does not find `waywarden`, `~/.local/bin` is probably missing fr
 | "the cursor is in the browser toolbar" | Click the field to fill, then try again |
 | "KDE keyboard access: refused" | Try again and accept KDE's request |
 | "turn on the Waywarden extension in GNOME" | Install and turn on the extension, then log out and in again |
+| "this is not a password field" (macOS) | Click the password field, then use Option+m |
+| "not allowed by macOS" | See [macOS](#macos) |
 | "rbw failed" | Run `rbw unlock` in a terminal |
 
 ## Development
@@ -214,15 +245,18 @@ cargo test          # automated tests, no browser or vault needed
 tests/headless.sh tests/e2e.sh firefox zen brave chromium   # real browsers in an isolated, headless Sway
 tests/kde/run.sh firefox    # same on KDE Plasma, in a podman container (also: chromium)
 tests/gnome/run.sh firefox  # same on GNOME
+tests/macos.sh      # on a Mac: waywarden with a made-up vault and a local login page
 docs/demo.sh        # records the demo again in a headless Sway, isolated from your session
 ```
 
 | File | Role |
 |---|---|
-| `src/main.rs` | flow, menu and typing |
-| `src/window.rs` | focused window and page address |
+| `src/main.rs` | flow, the same everywhere |
+| `src/linux.rs` | menu and typing on Linux |
+| `src/window.rs` | focused window and page address on Linux |
 | `src/kde.rs` | focused window and typing on KDE |
 | `src/gnome.rs`, `assets/gnome-extension` | the same on GNOME |
+| `src/macos` | everything macOS needs, through Apple's own C and Objective-C interfaces |
 | `src/urls.rs` | matching the address against the vault |
 | `src/vault.rs` | `rbw` access |
 

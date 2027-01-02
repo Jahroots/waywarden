@@ -2,7 +2,7 @@
 
 *[English](README.md)*
 
-Remplit tes identifiants Bitwarden sous Wayland (Sway, Hyprland, niri, KDE Plasma, GNOME) : dans les navigateurs, les applications et les terminaux, avec un seul raccourci et sans extension de navigateur.
+Remplit tes identifiants Bitwarden sous Wayland (Sway, Hyprland, niri, KDE Plasma, GNOME) : dans les navigateurs, les applications et les terminaux, avec un seul raccourci et sans extension de navigateur. Sous [macOS](#macos), dans les navigateurs seulement.
 
 > Projet personnel, non affilié à Bitwarden, Inc.
 
@@ -50,6 +50,10 @@ Remplit tes identifiants Bitwarden sous Wayland (Sway, Hyprland, niri, KDE Plasm
 
 Les autres navigateurs n'ont pas été testés. Si l'adresse est illisible, waywarden passe en recherche manuelle.
 
+| macOS | État |
+|---|---|
+| Sonoma 14 (Intel), avec Safari, Chrome et Firefox | 🧪 expérimental : testé avec un faux coffre, pas encore avec un vrai. Voir [macOS](#macos) |
+
 ## Dépendances
 
 | Programme | Rôle | Version testée |
@@ -68,7 +72,7 @@ sudo pacman -S rbw fuzzel wtype at-spi2-core libnotify rustup
 
 `fuzzel` est utilisé s'il est installé, sinon `rofi`. `WAYWARDEN_MENU=rofi` ou `WAYWARDEN_MENU=fuzzel` impose le choix. GNOME demande rofi 2, avec la prise en charge de X11 : fuzzel n'y marche pas.
 
-La compilation demande Rust 1.89 ou plus récent. Les seules dépendances Rust directes sont `zbus` et `serde_json`.
+La compilation demande Rust 1.89 ou plus récent. Les seules dépendances Rust directes sont `serde_json` et, sous Linux, `zbus`.
 
 ## Installation
 
@@ -185,12 +189,37 @@ Le fichier `.desktop` fait apparaître waywarden comme une application dans les 
 
 Si le lanceur ne trouve pas `waywarden`, `~/.local/bin` manque sans doute au `PATH` de ta session : mets le chemin complet dans la ligne `Exec` du fichier.
 
+## macOS
+
+Expérimental, et seulement pour les pages web : les applications et les terminaux sont refusés. Les sections précédentes concernent Linux. Sous macOS, waywarden a son propre menu et n'a besoin ni de fuzzel ni de wtype.
+
+Il faut [Homebrew](https://brew.sh) et Rust 1.89 ou plus récent. Depuis le dossier des sources :
+
+```sh
+brew install rbw pinentry-mac
+rbw config set pinentry pinentry-mac   # demande le mot de passe maître dans une fenêtre
+rbw config set email toi@example.com
+rbw register   # seulement si le serveur Bitwarden le demande
+rbw login
+cargo install --locked --path .
+waywarden start
+```
+
+macOS demande l'autorisation Accessibilité : active waywarden dans Réglages Système → Confidentialité et sécurité → Accessibilité. Clique ensuite dans un champ d'une page web et appuie sur **Control+Option+P**. Dans le menu, Option remplace Alt : Option+i, Option+m et Option+c.
+
+`waywarden start` le lance aussi à chaque ouverture de session. `waywarden stop` annule tout cela. Relance `start` après une mise à jour ou un changement de ton `PATH`.
+
+- **Après une mise à jour**, macOS peut refuser waywarden alors qu'il paraît toujours autorisé, car le programme n'est pas signé par un compte développeur Apple. Retire waywarden de la liste Accessibilité, puis relance `waywarden start`.
+- **L'autorisation est large** : elle permet à waywarden de lire les fenêtres et de taper dans toutes tes applications. Il ne s'en sert que quand tu appuies sur le raccourci.
+- **Les mots de passe ne vont que dans les champs de mot de passe**, tels que le navigateur les décrit. Si une page affiche le mot de passe en clair, masque-le d'abord.
+- **L'adresse est celle du cadre où se trouve le curseur**, et non celle de la page entière quand elles diffèrent.
+
 ## Sécurité et limites
 
 - Les mots de passe passent à `wtype` par l'entrée standard : jamais en argument, dans le presse-papiers ou sur le disque.
 - **Sous KDE**, le texte passe par le portail du bureau au lieu de `wtype`. L'autorisation est gardée dans `~/.local/state/waywarden/kde-token`, lisible par toi seul. Un programme lancé sous ton compte pourrait quand même la lire, puis taper sans que KDE te demande ton accord. Supprime ce fichier pour que KDE repose la question.
 - **Sous GNOME**, l'extension insère le texte, et seulement dans la fenêtre indiquée par waywarden. D'autres programmes de ta session peuvent aussi l'appeler, mais GNOME les laisse déjà simuler un clavier sans rien demander. Les applications qui n'acceptent pas de texte venant de GNOME, comme d'anciennes applications X11, sont refusées.
-- **Le champ n'est pas vérifié**, sauf sous GNOME, où le mot de passe est retenu si Tab n'a pas mené à un champ mot de passe. waywarden contrôle le site et refuse la barre d'adresse, mais pas quel champ de la page a le curseur. Un mot de passe peut donc finir dans un champ visible, ou dans une iframe.
+- **Le champ n'est pas vérifié**, sauf sous macOS, et sous GNOME, où le mot de passe est retenu si Tab n'a pas mené à un champ mot de passe. waywarden contrôle le site et refuse la barre d'adresse, mais pas quel champ de la page a le curseur. Un mot de passe peut donc finir dans un champ visible, ou dans une iframe.
 - **L'accessibilité a un coût** : tout programme de ta session peut lire le contenu des pages ouvertes, et les navigateurs peuvent ralentir.
 - **`rbw` est un outil tiers** qui reçoit ton mot de passe maître.
 - **La correspondance est plus stricte que celle de Bitwarden** : une entrée `accounts.example.com` n'est pas proposée sur `mail.example.com`, une entrée en `https` n'est jamais proposée en `http`, et les règles par expression régulière sont ignorées.
@@ -205,6 +234,8 @@ Si le lanceur ne trouve pas `waywarden`, `~/.local/bin` manque sans doute au `PA
 | « the cursor is in the browser toolbar » | Clique dans le champ à remplir, puis relance |
 | « KDE keyboard access: refused » | Recommence et accepte la demande de KDE |
 | « turn on the Waywarden extension in GNOME » | Installe et active l'extension, puis ferme et rouvre ta session |
+| « this is not a password field » (macOS) | Clique dans le champ du mot de passe, puis utilise Option+m |
+| « not allowed by macOS » | Voir [macOS](#macos) |
 | « rbw failed » | Lance `rbw unlock` dans un terminal |
 
 ## Développement
@@ -214,15 +245,18 @@ cargo test          # tests automatiques, sans navigateur ni coffre
 tests/headless.sh tests/e2e.sh firefox zen brave chromium   # vrais navigateurs dans un Sway isolé et sans écran
 tests/kde/run.sh firefox    # pareil sous KDE Plasma, dans un conteneur podman (aussi : chromium)
 tests/gnome/run.sh firefox  # pareil sous GNOME
+tests/macos.sh      # sur un Mac : waywarden avec un faux coffre et une page de connexion locale
 docs/demo.sh        # régénère la démo dans un Sway sans écran, isolé de ta session
 ```
 
 | Fichier | Rôle |
 |---|---|
-| `src/main.rs` | déroulement, menu et saisie |
-| `src/window.rs` | fenêtre active et adresse de la page |
+| `src/main.rs` | déroulement, commun à tous les systèmes |
+| `src/linux.rs` | menu et saisie sous Linux |
+| `src/window.rs` | fenêtre active et adresse de la page sous Linux |
 | `src/kde.rs` | fenêtre active et saisie sous KDE |
 | `src/gnome.rs`, `assets/gnome-extension` | la même chose sous GNOME |
+| `src/macos` | tout ce qu'il faut pour macOS, par les interfaces C et Objective-C d'Apple |
 | `src/urls.rs` | correspondance entre l'adresse et le coffre |
 | `src/vault.rs` | accès à `rbw` |
 
