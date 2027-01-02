@@ -145,7 +145,7 @@ La première fois, KDE demande si waywarden peut contrôler le clavier. Il retie
 
 **GNOME**
 
-GNOME n'indique pas aux autres programmes quelle fenêtre est active, et les touches simulées donnent de mauvais caractères avec certains claviers (`$`, `<` et `>` sur un clavier français). waywarden est donc fourni avec une petite extension GNOME. Depuis le dossier des sources :
+GNOME n'indique pas aux autres programmes quelle fenêtre est active, et les touches simulées donnent de mauvais caractères avec certains claviers (`$`, `<` et `>` sur un clavier français). waywarden est donc fourni avec une petite extension GNOME. Le paquet AUR l'installe. Sinon, depuis le dossier des sources :
 
 ```sh
 id=waywarden@jahroots.github.io

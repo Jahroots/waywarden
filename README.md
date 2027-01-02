@@ -145,7 +145,7 @@ The first time, KDE asks whether waywarden may control the keyboard. It remember
 
 **GNOME**
 
-GNOME does not tell other programs which window is focused, and simulated keys give wrong characters in some layouts (`$`, `<` and `>` on a French keyboard). waywarden therefore comes with a small GNOME extension. From the source folder:
+GNOME does not tell other programs which window is focused, and simulated keys give wrong characters in some layouts (`$`, `<` and `>` on a French keyboard). waywarden therefore comes with a small GNOME extension. The AUR package installs it. Otherwise, from the source folder:
 
 ```sh
 id=waywarden@jahroots.github.io
