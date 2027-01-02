@@ -193,21 +193,22 @@ If the launcher does not find `waywarden`, `~/.local/bin` is probably missing fr
 
 Experimental, and for web pages only: desktop apps and terminals are refused. The sections above are about Linux. On macOS, waywarden has its own menu and needs neither fuzzel nor wtype.
 
-You need [Homebrew](https://brew.sh) and Rust 1.89 or later. From the source folder:
+With [Homebrew](https://brew.sh), which builds waywarden and installs `rbw` and `pinentry-mac` with it:
 
 ```sh
-brew install rbw pinentry-mac
+brew install jahroots/tap/waywarden
 rbw config set pinentry pinentry-mac   # asks for the master password in a window
 rbw config set email you@example.com
 rbw register   # only if the Bitwarden server asks for it
 rbw login
-cargo install --locked --path .
 waywarden start
 ```
 
+To build it yourself, run `brew install rbw pinentry-mac`, then `cargo install --locked --path .` from the source folder (Rust 1.89 or later).
+
 macOS asks for the Accessibility permission: turn on waywarden in System Settings → Privacy & Security → Accessibility. Then click a field in a web page and press **Control+Option+P**. In the menu, Option replaces Alt: Option+i, Option+m and Option+c.
 
-`waywarden start` also starts it each time you log in. `waywarden stop` undoes this. Run `start` again after an update or a change to your `PATH`.
+`waywarden start` also starts it each time you log in. `waywarden stop` undoes this: run it before you uninstall waywarden. Run `start` again after an update or a change to your `PATH`.
 
 - **After an update**, macOS can refuse waywarden although it still looks allowed, because the program is not signed by an Apple developer account. Remove waywarden from the Accessibility list, then run `waywarden start` again.
 - **The permission is broad**: it lets waywarden read windows and type in all your apps. waywarden only uses it when you press the shortcut.

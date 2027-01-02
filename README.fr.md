@@ -193,21 +193,22 @@ Si le lanceur ne trouve pas `waywarden`, `~/.local/bin` manque sans doute au `PA
 
 Expérimental, et seulement pour les pages web : les applications et les terminaux sont refusés. Les sections précédentes concernent Linux. Sous macOS, waywarden a son propre menu et n'a besoin ni de fuzzel ni de wtype.
 
-Il faut [Homebrew](https://brew.sh) et Rust 1.89 ou plus récent. Depuis le dossier des sources :
+Avec [Homebrew](https://brew.sh), qui compile waywarden et installe aussi `rbw` et `pinentry-mac` :
 
 ```sh
-brew install rbw pinentry-mac
+brew install jahroots/tap/waywarden
 rbw config set pinentry pinentry-mac   # demande le mot de passe maître dans une fenêtre
 rbw config set email toi@example.com
 rbw register   # seulement si le serveur Bitwarden le demande
 rbw login
-cargo install --locked --path .
 waywarden start
 ```
 
+Pour le compiler toi-même, lance `brew install rbw pinentry-mac`, puis `cargo install --locked --path .` depuis le dossier des sources (Rust 1.89 ou plus récent).
+
 macOS demande l'autorisation Accessibilité : active waywarden dans Réglages Système → Confidentialité et sécurité → Accessibilité. Clique ensuite dans un champ d'une page web et appuie sur **Control+Option+P**. Dans le menu, Option remplace Alt : Option+i, Option+m et Option+c.
 
-`waywarden start` le lance aussi à chaque ouverture de session. `waywarden stop` annule tout cela. Relance `start` après une mise à jour ou un changement de ton `PATH`.
+`waywarden start` le lance aussi à chaque ouverture de session. `waywarden stop` annule tout cela : lance-le avant de désinstaller waywarden. Relance `start` après une mise à jour ou un changement de ton `PATH`.
 
 - **Après une mise à jour**, macOS peut refuser waywarden alors qu'il paraît toujours autorisé, car le programme n'est pas signé par un compte développeur Apple. Retire waywarden de la liste Accessibilité, puis relance `waywarden start`.
 - **L'autorisation est large** : elle permet à waywarden de lire les fenêtres et de taper dans toutes tes applications. Il ne s'en sert que quand tu appuies sur le raccourci.
